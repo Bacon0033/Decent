@@ -1,0 +1,77 @@
+{
+  "generatedAt": "2026-07-16T16:32:55.609Z",
+  "videos": [
+    {
+      "id": "Rm57uuKjZKM",
+      "title": "Want faster milk steaming? Change the wand on your #decent #espressomachine",
+      "url": "https://www.youtube.com/shorts/Rm57uuKjZKM",
+      "thumbnail": "https://i3.ytimg.com/vi/Rm57uuKjZKM/hqdefault.jpg",
+      "publishedAt": "2026-05-14T02:00:10+00:00"
+    },
+    {
+      "id": "TotB0_2cdt0",
+      "title": "Weigh your coffee beans like a pro with our free Dosing App",
+      "url": "https://www.youtube.com/watch?v=TotB0_2cdt0",
+      "thumbnail": "https://i1.ytimg.com/vi/TotB0_2cdt0/hqdefault.jpg",
+      "publishedAt": "2026-05-13T03:48:45+00:00"
+    },
+    {
+      "id": "-sZ12Fbdpf8",
+      "title": "Free Chrome app for Decent Scale: live weighing, logging & exports",
+      "url": "https://www.youtube.com/watch?v=-sZ12Fbdpf8",
+      "thumbnail": "https://i2.ytimg.com/vi/-sZ12Fbdpf8/hqdefault.jpg",
+      "publishedAt": "2026-05-13T03:48:38+00:00"
+    },
+    {
+      "id": "RLBp56uhyF4",
+      "title": "How your Decent Scale helps you master quality control",
+      "url": "https://www.youtube.com/watch?v=RLBp56uhyF4",
+      "thumbnail": "https://i3.ytimg.com/vi/RLBp56uhyF4/hqdefault.jpg",
+      "publishedAt": "2026-05-13T03:48:11+00:00"
+    }
+  ],
+  "blogPosts": [
+    {
+      "title": "Espresso Profile Generator preview",
+      "url": "https://decentespresso.com/blog/espresso_profile_generator_preview",
+      "summary": "Stéphane Ribes created a standalone Decent Espresso Profile Generator that tailored profiles based on roast level and origin, but it saw limited use because it required manual...",
+      "thumbnail": "https://decentespresso.com/f/0/thumbnail_1146.jpg",
+      "publishedAt": "Tue, 19 May 2026 00:00:00 GMT"
+    },
+    {
+      "title": "Bengle steam wand on DE1XXL: a video comparison",
+      "url": "https://decentespresso.com/blog/bengle_steam_wand_on_de1xxl_a_video_comparison",
+      "summary": "Our new redesigned Bengle wand is now available as an upgrade on the DE1 espresso machine series. In this video, we have compared the steaming performance of the new Bengle wand...",
+      "thumbnail": "https://decentespresso.com/f/0/thumbnail_1100.jpg",
+      "publishedAt": "Wed, 13 May 2026 00:00:00 GMT"
+    },
+    {
+      "title": "BengleWand on the DE1: our hands-on experience",
+      "url": "https://decentespresso.com/blog/benglewand_on_the_de1_our_handson_experience",
+      "summary": "Decent's redesigned Bengle steam wand is now available as an upgrade for all our DE1 espresso machines, with 3-hole or 1-hole options. It has a countersunk ball joint, which makes...",
+      "thumbnail": "https://decentespresso.com/f/0/thumbnail_1099.jpg",
+      "publishedAt": "Tue, 12 May 2026 00:00:00 GMT"
+    },
+    {
+      "title": "Heater capability simulator",
+      "url": "https://decentespresso.com/blog/heater_capability_simulator",
+      "summary": "People have been asking us: \"how fast can I heat water?\" The answer is complicated without a bunch of mathematics and a physics model. So we wrote one for you.",
+      "thumbnail": "https://decentespresso.com/f/0/thumbnail_1098.jpg",
+      "publishedAt": "Thu, 07 May 2026 00:00:00 GMT"
+    },
+    {
+      "title": "Bengle's Dual Lever Pump Explained",
+      "url": "https://decentespresso.com/blog/bengles_dual_lever_pump_explained",
+      "summary": "Our Bengle espresso machine model features a new pump of our design, which is entirely silent, has very fast flow rates (currently at 20mL/s), accurate water volume displacement...",
+      "thumbnail": "https://decentespresso.com/f/0/thumbnail_1091.jpg",
+      "publishedAt": "Thu, 30 Apr 2026 00:00:00 GMT"
+    },
+    {
+      "title": "Bengle in black with walnut wood",
+      "url": "https://decentespresso.com/blog/bengle_in_black_with_walnut_wood",
+      "summary": "A lot of people asked us to build a Bengle model in black with walnut wood. We've made one to see how it looks.",
+      "thumbnail": "https://decentespresso.com/f/0/thumbnail_1090.jpg",
+      "publishedAt": "Wed, 29 Apr 2026 00:00:00 GMT"
+    }
+  ]
+}

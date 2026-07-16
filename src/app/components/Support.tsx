@@ -1,0 +1,161 @@
+import { Search, MessageCircle, Mail, X } from 'lucide-react';
+import { useState } from 'react';
+
+export function Support() {
+  const [showContactOptions, setShowContactOptions] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showAIResponse, setShowAIResponse] = useState(false);
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (searchQuery.trim()) {
+      setShowAIResponse(true);
+    }
+  };
+
+  const contactOptions = [
+    {
+      name: 'WhatsApp',
+      icon: '💬',
+      description: 'Chat with us on WhatsApp',
+      action: () => window.open('https://wa.me/1234567890', '_blank')
+    },
+    {
+      name: 'Instagram',
+      icon: '📷',
+      description: 'Message us on Instagram',
+      action: () => window.open('https://instagram.com/decentespresso', '_blank')
+    },
+    {
+      name: 'Email',
+      icon: '✉️',
+      description: 'Send us an email',
+      action: () => window.location.href = 'mailto:support@decentespresso.com'
+    }
+  ];
+
+  const quickActions = [
+    { label: 'Getting Started', icon: '🚀' },
+    { label: 'Troubleshooting', icon: '🔧' },
+    { label: 'User Manual', icon: '📖' },
+    { label: 'Video Tutorials', icon: '🎥' }
+  ];
+
+  return (
+    <div className="min-h-screen bg-white flex flex-col items-center justify-center px-6 relative">
+      {/* Main content */}
+      <div className="w-full max-w-2xl mx-auto text-center space-y-8">
+        <h1 className="text-5xl lg:text-6xl text-primary mb-8">
+          How can we help?
+        </h1>
+
+        {/* Search bar */}
+        <form onSubmit={handleSearch} className="relative">
+          <div className="relative flex items-center">
+            <Search className="absolute left-6 w-5 h-5 text-primary/40" />
+            <input
+              type="text"
+              placeholder="Search for help..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-14 pr-6 py-5 bg-white border-2 border-primary/10 rounded-full text-primary placeholder:text-primary/40 focus:outline-none focus:border-accent/50 transition-all hover:shadow-lg"
+            />
+          </div>
+        </form>
+
+        {/* AI Response */}
+        {showAIResponse && (
+          <div className="mt-8 p-6 bg-accent/5 rounded-2xl border border-accent/10 text-left">
+            <div className="flex items-start gap-4">
+              <div className="w-8 h-8 bg-accent rounded-full flex items-center justify-center flex-shrink-0 mt-1">
+                <MessageCircle className="w-4 h-4 text-white" />
+              </div>
+              <div className="flex-1">
+                <p className="text-primary/80">AI response goes here.</p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Quick action buttons */}
+        <div className="flex flex-wrap gap-4 justify-center pt-4">
+          <button
+            onClick={() => setShowContactOptions(true)}
+            className="px-6 py-3 bg-accent text-white rounded-lg hover:bg-accent/90 transition-all hover:shadow-lg transform hover:-translate-y-0.5 flex items-center gap-2"
+          >
+            <MessageCircle className="w-4 h-4" />
+            Chat with a real person
+          </button>
+          
+          {quickActions.map((action) => (
+            <button
+              key={action.label}
+              className="px-6 py-3 bg-white border-2 border-primary/10 text-primary rounded-lg hover:border-accent/30 hover:bg-accent/5 transition-all hover:shadow-lg transform hover:-translate-y-0.5 flex items-center gap-2"
+            >
+              <span>{action.icon}</span>
+              {action.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Popular topics */}
+        <div className="pt-12 space-y-4">
+          <p className="text-primary/60">Popular topics:</p>
+          <div className="flex flex-wrap gap-3 justify-center">
+            {['Machine setup', 'Cleaning & maintenance', 'Software updates', 'Warranty info', 'Shipping & delivery'].map((topic) => (
+              <button
+                key={topic}
+                className="px-4 py-2 text-primary/70 hover:text-accent underline-offset-4 hover:underline transition-colors"
+              >
+                {topic}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Contact Options Modal */}
+      {showContactOptions && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-6">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-8 relative shadow-2xl">
+            <button
+              onClick={() => setShowContactOptions(false)}
+              className="absolute top-4 right-4 text-primary/40 hover:text-primary transition-colors"
+            >
+              <X className="w-6 h-6" />
+            </button>
+
+            <h2 className="text-3xl text-primary mb-2">
+              Chat with a real person
+            </h2>
+            <p className="text-primary/60 mb-8">
+              Choose your preferred way to reach us
+            </p>
+
+            <div className="space-y-4">
+              {contactOptions.map((option) => (
+                <button
+                  key={option.name}
+                  onClick={option.action}
+                  className="w-full p-5 bg-white border-2 border-primary/10 rounded-xl hover:border-accent/50 hover:bg-accent/5 transition-all hover:shadow-lg transform hover:-translate-y-0.5 text-left flex items-center gap-4"
+                >
+                  <div className="text-3xl">{option.icon}</div>
+                  <div>
+                    <div className="text-primary">{option.name}</div>
+                    <div className="text-primary/60">{option.description}</div>
+                  </div>
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-8 pt-6 border-t border-primary/10 text-center">
+              <p className="text-primary/60">
+                Average response time: <span className="text-accent">Under 2 hours</span>
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
