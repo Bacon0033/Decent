@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Check, ChevronDown, Minus, Plus, ShoppingCart } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, Minus, Plus, ShoppingCart, Star, X } from 'lucide-react';
 import { ProductModelViewer } from './ProductModelViewer';
 
 export type DE1Model = 'DE1PRO' | 'DE1XL' | 'DE1XXL';
@@ -38,6 +38,83 @@ const pairedAccessories: RecommendedAccessory[] = [
     detail: 'Live shot weight that works naturally with the DE1 workflow.',
   },
   {
+    id: 'espresso-drinkware',
+    name: 'Espresso drinkware',
+    price: 49,
+    image: '/images/decent/grabbing-latte.avif',
+    detail: 'Porcelain cups designed for aroma, balance, and latte art.',
+  },
+  {
+    id: 'portafilter-funnel',
+    name: 'Portafilter funnel',
+    price: 39,
+    image: '/images/decent/funnel_top.avif',
+    detail: 'Keeps coffee grounds contained while grinding and distributing.',
+  },
+  {
+    id: 'pitcher-rinser',
+    name: 'Countertop pitcher rinser',
+    price: 349,
+    image: '/images/decent/rinser.avif',
+    detail: 'A compact countertop station for quickly rinsing pitchers and tools.',
+  },
+  {
+    id: 'precision-baskets',
+    name: 'Precision filter baskets',
+    price: 49,
+    image: '/images/decent/basket_stack_2.avif',
+    detail: 'Microscope-inspected basket holes support even water distribution.',
+  },
+  {
+    id: 'milk-jug',
+    name: 'Milk jug',
+    price: 29,
+    image: '/images/decent/milk_jug_top.avif',
+    detail: 'A balanced pitcher with clear internal measurement marks.',
+  },
+  {
+    id: 'knockbox',
+    name: 'Knockbox',
+    price: 149,
+    image: '/images/decent/knockbox.avif',
+    detail: 'A compact, durable place to clear spent espresso pucks.',
+  },
+  {
+    id: 'portafilter-stand',
+    name: 'Portafilter stand',
+    price: 79,
+    image: '/images/decent/portafilter_stand.avif',
+    detail: 'Keeps a portafilter level and stable while weighing a dose.',
+  },
+  {
+    id: 'puck-rake',
+    name: 'Puck rake',
+    price: 49,
+    image: '/images/decent/rake_top.avif',
+    detail: 'Breaks up clumps for a more evenly prepared coffee bed.',
+  },
+  {
+    id: 'milk-thermometer',
+    name: 'Digital milk thermometer',
+    price: 29,
+    image: '/images/decent/thermo-01.avif',
+    detail: 'Provides quick temperature feedback while steaming milk.',
+  },
+  {
+    id: 'tamping-cradle',
+    name: 'Tamping cradle',
+    price: 89,
+    image: '/images/decent/cradle.avif',
+    detail: 'Supports a level, secure portafilter position while tamping.',
+  },
+  {
+    id: 'cleaning-tools',
+    name: 'Cleaning tools',
+    price: 35,
+    image: '/images/decent/tools.avif',
+    detail: 'Purpose-built tools for routine group-head maintenance.',
+  },
+  {
     id: 'bottomless-portafilter',
     name: 'Bottomless portafilter head',
     price: 49,
@@ -62,13 +139,69 @@ const modelPrices: Record<DE1Model, number> = {
   DE1XXL: 4499,
 };
 
-const modelDescriptions: Record<DE1Model, string> = {
-  DE1PRO: 'Commercial-rated espresso with complete pressure, flow, and temperature control.',
-  DE1XL: 'The DE1 platform with a longer steam wand and a cleaner open-counter installation.',
-  DE1XXL: 'Higher steam performance for faster milk service and demanding workflows.',
-};
-
 const countries = ['United States'];
+
+const productGallery = [
+  {
+    src: '/images/de1-gallery/de1pro-black-wood.jpg',
+    alt: 'Black DE1 Pro with wood portafilter handles',
+  },
+  {
+    src: '/images/de1-gallery/de1pro-black.jpg',
+    alt: 'Black DE1 Pro with the live extraction screen visible',
+  },
+  {
+    src: '/images/de1-gallery/de1pro-white.webp',
+    alt: 'White DE1 Pro with wood portafilter handles',
+  },
+  {
+    src: '/images/de1-gallery/de1pro-cafe.jpg',
+    alt: 'DE1 Pro installed on a working coffee bar',
+  },
+  {
+    src: '/images/de1-gallery/de1pro-workstation.jpg',
+    alt: 'DE1 Pro in a complete home espresso workstation',
+  },
+  {
+    src: '/images/de1-gallery/de1xl-home.jpg',
+    alt: 'Black DE1 machine on a bright home kitchen island',
+  },
+  {
+    src: '/images/de1-gallery/de1-filter-brew.webp',
+    alt: 'DE1 machine brewing filter coffee into a glass server',
+  },
+  {
+    src: '/images/de1-gallery/de1-transparent.jpg',
+    alt: 'Transparent-sided DE1 machine showing its internal components',
+  },
+] as const;
+
+function shuffleGallery<T>(items: readonly T[]) {
+  const shuffled = [...items];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+  }
+  return shuffled;
+}
+
+const productReviews = [
+  {
+    name: 'Placeholder Name',
+    initials: 'PN',
+    quote: 'The controls make it easy to repeat a shot and understand exactly what changed between extractions.',
+  },
+  {
+    name: 'Placeholder Name',
+    initials: 'PN',
+    quote: 'The compact footprint works naturally in a small coffee setup without giving up control over the recipe.',
+  },
+  {
+    name: 'Placeholder Name',
+    initials: 'PN',
+    quote: 'Seeing pressure, flow, and temperature together makes dialing in feel much more direct and repeatable.',
+  },
+] as const;
 
 interface ProductDropdownProps {
   ariaLabel: string;
@@ -158,10 +291,20 @@ export function ProductPage({
   const [quantity, setQuantity] = useState(1);
   const [country, setCountry] = useState('United States');
   const [purchaseStep, setPurchaseStep] = useState<'configure' | 'accessories'>('configure');
+  const [activeReview, setActiveReview] = useState(0);
+  const [galleryImages] = useState(() => shuffleGallery(productGallery));
+  const [visibleGalleryCount, setVisibleGalleryCount] = useState(4);
+  const [galleryAtEnd, setGalleryAtEnd] = useState(false);
+  const [selectedGalleryImage, setSelectedGalleryImage] = useState<(typeof productGallery)[number] | null>(null);
+  const [galleryLightboxClosing, setGalleryLightboxClosing] = useState(false);
+  const galleryScrollRef = useRef<HTMLDivElement>(null);
+  const lightboxCloseTimerRef = useRef<number | null>(null);
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [confirmationLeaving, setConfirmationLeaving] = useState(false);
   const [addedAccessories, setAddedAccessories] = useState<Set<string>>(() => new Set());
   const price = modelPrices[model];
+  const visibleGalleryImages = galleryImages.slice(0, visibleGalleryCount);
+  const hasMoreGalleryImages = visibleGalleryCount < galleryImages.length;
   const formattedPrice = new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
@@ -186,6 +329,60 @@ export function ProductPage({
   useEffect(() => {
     if (model === 'DE1XXL' && voltage !== '220V') setVoltage('220V');
   }, [model, voltage]);
+
+  useEffect(() => {
+    if (purchaseStep !== 'configure' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const reviewTimer = window.setInterval(() => {
+      setActiveReview((current) => (current + 1) % productReviews.length);
+    }, 5000);
+    return () => window.clearInterval(reviewTimer);
+  }, [purchaseStep]);
+
+  useEffect(() => {
+    const scrollElement = galleryScrollRef.current;
+    const gridElement = scrollElement?.querySelector('.product-gallery-grid');
+    if (!scrollElement || !gridElement || !hasMoreGalleryImages) return;
+
+    const fillAvailableGallerySpace = () => {
+      const images = Array.from(gridElement.querySelectorAll('img'));
+      if (images.some((image) => !image.complete)) return;
+      if (scrollElement.scrollHeight < scrollElement.clientHeight + 64) {
+        setVisibleGalleryCount((current) => Math.min(current + 2, galleryImages.length));
+      }
+    };
+
+    const frame = window.requestAnimationFrame(fillAvailableGallerySpace);
+    const observer = new ResizeObserver(fillAvailableGallerySpace);
+    observer.observe(scrollElement);
+    observer.observe(gridElement);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [galleryImages.length, hasMoreGalleryImages, visibleGalleryCount]);
+
+  useEffect(() => {
+    if (!selectedGalleryImage) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeGalleryLightbox();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [selectedGalleryImage, galleryLightboxClosing]);
+
+  useEffect(() => () => {
+    if (lightboxCloseTimerRef.current !== null) window.clearTimeout(lightboxCloseTimerRef.current);
+  }, []);
+
+  const closeGalleryLightbox = () => {
+    if (!selectedGalleryImage || galleryLightboxClosing) return;
+    setGalleryLightboxClosing(true);
+    lightboxCloseTimerRef.current = window.setTimeout(() => {
+      setSelectedGalleryImage(null);
+      setGalleryLightboxClosing(false);
+      lightboxCloseTimerRef.current = null;
+    }, 300);
+  };
 
   const addToCart = () => {
     if (showConfirmation) return;
@@ -235,26 +432,19 @@ export function ProductPage({
 
       <section className="product-config-panel absolute bottom-[max(.5rem,env(safe-area-inset-bottom))] left-2 right-2 z-30 flex max-h-[58dvh] flex-col overflow-hidden rounded-lg bg-white px-4 py-4 shadow-[0_24px_70px_rgba(0,0,0,0.16)] sm:bottom-3 sm:left-3 sm:right-3 sm:max-h-[53dvh] sm:px-5 sm:py-5 lg:bottom-3 lg:left-3 lg:right-auto lg:top-3 lg:max-h-none lg:w-[456px] lg:px-7 lg:py-7">
         <header className={`product-config-header shrink-0 border-b border-black/10 pb-4 ${purchaseStep === 'accessories' ? 'accessory-reveal' : ''}`}>
-          <div className="flex items-center justify-between gap-4">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-black/42">Decent Espresso</p>
-            {purchaseStep === 'accessories' && (
-              <span className="rounded-full border border-black/10 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-black/48">
-                Added to cart
-              </span>
-            )}
-          </div>
-          <h1 className="mt-2 text-3xl font-semibold leading-none lg:text-[38px]">
+          <h1 className={`${purchaseStep === 'accessories' ? 'text-3xl lg:text-[38px]' : 'text-4xl sm:text-[44px] lg:text-[52px]'} font-semibold leading-none`}>
             {purchaseStep === 'accessories' ? 'These pair well with it' : model}
           </h1>
-          <p className="product-config-description mt-2.5 max-w-[42ch] text-xs leading-4 text-black/56">
-            {purchaseStep === 'accessories'
-              ? 'A few useful additions for preparation, weighing, and dialing in.'
-              : modelDescriptions[model]}
-          </p>
+          {purchaseStep === 'accessories' && (
+            <p className="product-config-description mt-2.5 max-w-[42ch] text-xs leading-4 text-black/56">
+              A few useful additions for preparation, weighing, and dialing in.
+            </p>
+          )}
         </header>
 
         {purchaseStep !== 'accessories' ? (
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto py-3 pr-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="product-config-content min-h-0 flex flex-1 flex-col overflow-hidden py-3 pr-1">
+          <div className="product-config-controls shrink-0 space-y-3">
           <fieldset>
             <legend className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-black/42">Model</legend>
             <div className="grid grid-cols-3 gap-1 rounded-lg bg-black/[0.055] p-1">
@@ -339,6 +529,93 @@ export function ProductPage({
               <ProductDropdown ariaLabel="Select currency" value="USD" options={['USD']} />
             </label>
           </div>
+          </div>
+
+          <section className="product-gallery-section mt-3 flex min-h-0 flex-1 flex-col border-t border-black/10 pt-3" aria-labelledby="product-gallery-title">
+            <h2 id="product-gallery-title" className="sr-only">DE1 Pro gallery</h2>
+            <div className="product-gallery-viewport relative min-h-0 flex-1 overflow-hidden">
+              <div
+                ref={galleryScrollRef}
+                className={`product-gallery-scroll h-full pr-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${hasMoreGalleryImages ? 'overflow-hidden' : 'overflow-y-auto'}`}
+                onScroll={(event) => {
+                  const element = event.currentTarget;
+                  setGalleryAtEnd(element.scrollTop + element.clientHeight >= element.scrollHeight - 2);
+                }}
+              >
+                <div className="product-gallery-grid" aria-live="polite">
+                  {visibleGalleryImages.map((image) => (
+                    <figure key={image.src} className="product-gallery-media overflow-hidden rounded-lg bg-[#f3f3f1]">
+                      <button
+                        type="button"
+                        onPointerDown={() => {
+                          setGalleryLightboxClosing(false);
+                          setSelectedGalleryImage(image);
+                        }}
+                        onClick={(event) => {
+                          if (event.detail === 0) {
+                            setGalleryLightboxClosing(false);
+                            setSelectedGalleryImage(image);
+                          }
+                        }}
+                        className="block w-full cursor-zoom-in overflow-hidden rounded-[inherit] text-left"
+                        aria-label={`Open ${image.alt}`}
+                      >
+                        <img src={image.src} alt={image.alt} className="block h-auto w-full" />
+                      </button>
+                    </figure>
+                  ))}
+                </div>
+              </div>
+
+              <div className={`product-gallery-mist pointer-events-none absolute inset-x-0 bottom-0 h-24 transition-opacity duration-300 ${galleryAtEnd ? 'opacity-0' : 'opacity-100'}`} aria-hidden="true" />
+            </div>
+
+            <div className="product-gallery-more relative z-10 flex shrink-0 justify-center bg-white py-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setVisibleGalleryCount(galleryImages.length);
+                  setGalleryAtEnd(false);
+                }}
+                disabled={!hasMoreGalleryImages}
+                className="h-7 rounded-full border border-black/12 bg-white px-4 text-[10px] font-semibold text-black/58 transition-colors hover:border-black/25 hover:text-black disabled:cursor-default disabled:text-black/32"
+              >
+                {hasMoreGalleryImages ? 'Load more' : 'All images loaded'}
+              </button>
+            </div>
+
+            <div className="product-gallery-review-shell mt-auto shrink-0 pt-3" aria-label="Customer reviews">
+              <article key={activeReview} className="product-gallery-review rounded-lg border border-black/10 bg-[#fafaf8] p-4 shadow-[0_8px_24px_rgba(0,0,0,0.045)]">
+                <div className="flex items-center gap-3">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#242321] text-[11px] font-semibold text-white">
+                    {productReviews[activeReview].initials}
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="truncate text-xs font-semibold text-[#171514]">{productReviews[activeReview].name}</h3>
+                    <div className="mt-1 flex gap-0.5 text-[#d5a72f]" aria-label="5 out of 5 stars">
+                      {Array.from({ length: 5 }, (_, index) => (
+                        <Star key={index} className="h-3 w-3 fill-current" strokeWidth={1.5} aria-hidden="true" />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <p className="mt-3 text-[11px] leading-4 text-black/58">{productReviews[activeReview].quote}</p>
+              </article>
+
+              <div className="mt-2 flex items-center justify-center gap-1.5" aria-label="Choose review">
+                {productReviews.map((review, index) => (
+                  <button
+                    key={`${review.name}-${index}`}
+                    type="button"
+                    onClick={() => setActiveReview(index)}
+                    className={`h-1.5 rounded-full bg-black transition-[width,opacity] duration-300 ${activeReview === index ? 'w-7 opacity-80' : 'w-1.5 opacity-20 hover:opacity-40'}`}
+                    aria-label={`Show review ${index + 1}`}
+                    aria-current={activeReview === index ? 'true' : undefined}
+                  />
+                ))}
+              </div>
+            </div>
+          </section>
         </div>
         ) : (
           <div className="accessory-reveal accessory-reveal-delay min-h-0 flex-1 space-y-3 overflow-y-auto py-4 pr-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -380,7 +657,7 @@ export function ProductPage({
         <footer className="product-config-footer shrink-0 border-t border-black/10 bg-white pt-4 lg:pt-5">
           <div className="mb-4 flex items-end justify-between gap-4">
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-black/38">Estimated total</p>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-black/38">Total</p>
               <p className="mt-1 text-[28px] font-semibold leading-none">{formattedPrice}</p>
               <p className="mt-1.5 text-[10px] text-black/40">{model} · {finish} · {voltage}</p>
             </div>
@@ -448,6 +725,42 @@ export function ProductPage({
           </div>
         )}
       </section>
+
+      {selectedGalleryImage && (
+        <div
+          className={`product-gallery-lightbox fixed inset-0 z-[120] grid place-items-center bg-black/82 p-4 backdrop-blur-xl sm:p-8 ${galleryLightboxClosing ? 'is-closing' : ''}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label={selectedGalleryImage.alt}
+          onPointerDown={closeGalleryLightbox}
+        >
+          <button
+            type="button"
+            onPointerDown={(event) => {
+              event.stopPropagation();
+              closeGalleryLightbox();
+            }}
+            onClick={(event) => {
+              if (event.detail === 0) closeGalleryLightbox();
+            }}
+            className="absolute right-4 top-4 z-10 grid h-11 w-11 place-items-center rounded-full border border-white/20 bg-black/35 text-white backdrop-blur-md transition-colors hover:bg-white hover:text-black sm:right-6 sm:top-6"
+            aria-label="Close image"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          <figure
+            className="product-gallery-lightbox__figure flex max-h-[88dvh] max-w-[92vw] items-center justify-center"
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <img
+              src={selectedGalleryImage.src}
+              alt={selectedGalleryImage.alt}
+              className="max-h-[88dvh] max-w-[92vw] rounded-lg object-contain shadow-[0_32px_100px_rgba(0,0,0,0.55)]"
+            />
+          </figure>
+        </div>
+      )}
     </main>
   );
 }

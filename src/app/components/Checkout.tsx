@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, CreditCard, Lock, MapPin, User, Mail, Phone } from 'lucide-react';
+import { ArrowLeft, CreditCard, Lock, MapPin, User, Mail, Phone, Truck } from 'lucide-react';
 import { motion } from 'motion/react';
 import { ImageWithFallback } from './figma/ImageWithFallback';
 
@@ -20,6 +20,7 @@ interface CheckoutProps {
 
 export function Checkout({ items, onBack, onOrderComplete }: CheckoutProps) {
   const [step, setStep] = useState<'shipping' | 'payment'>('shipping');
+  const [shippingMethod, setShippingMethod] = useState<'standard' | 'express'>('standard');
   const [formData, setFormData] = useState({
     email: '',
     firstName: '',
@@ -36,7 +37,7 @@ export function Checkout({ items, onBack, onOrderComplete }: CheckoutProps) {
   });
 
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const shipping = 25;
+  const shipping = shippingMethod === 'express' ? 75 : 25;
   const tax = subtotal * 0.08;
   const total = subtotal + shipping + tax;
 
@@ -272,6 +273,38 @@ export function Checkout({ items, onBack, onOrderComplete }: CheckoutProps) {
                     </div>
                   </div>
 
+                  <fieldset className="rounded-xl border border-gray-100 bg-white p-6">
+                    <legend className="sr-only">Shipping method</legend>
+                    <div className="mb-4 flex items-center gap-2">
+                      <Truck className="h-5 w-5 text-accent" />
+                      <h3 className="text-primary">Shipping Method</h3>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {([
+                        ['standard', 'Standard', '5-7 business days', 25],
+                        ['express', 'Express', '2-3 business days', 75],
+                      ] as const).map(([value, label, timing, cost]) => (
+                        <button
+                          key={value}
+                          type="button"
+                          onClick={() => setShippingMethod(value)}
+                          className={`flex items-center justify-between rounded-lg border p-4 text-left transition-colors ${
+                            shippingMethod === value
+                              ? 'border-accent bg-accent/[0.04]'
+                              : 'border-gray-200 hover:border-gray-300'
+                          }`}
+                          aria-pressed={shippingMethod === value}
+                        >
+                          <span>
+                            <span className="block text-sm font-medium text-primary">{label}</span>
+                            <span className="mt-1 block text-xs text-primary/50">{timing}</span>
+                          </span>
+                          <span className="text-sm font-medium text-primary">${cost}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
+
                   <button
                     type="submit"
                     className="w-full px-6 py-4 bg-accent text-white rounded-xl hover:bg-accent/90 transition-all hover:shadow-lg transform hover:-translate-y-0.5"
@@ -351,16 +384,9 @@ export function Checkout({ items, onBack, onOrderComplete }: CheckoutProps) {
                     </div>
                   </div>
 
-                  <div className="bg-accent/5 rounded-xl p-4 flex items-start gap-3 border border-accent/20">
-                    <Lock className="w-5 h-5 text-accent flex-shrink-0 mt-0.5" />
-                    <div>
-                      <p className="text-primary" style={{ fontSize: '14px' }}>
-                        <span className="font-medium">Secure Payment</span>
-                      </p>
-                      <p className="text-primary/60" style={{ fontSize: '13px' }}>
-                        Your payment information is encrypted and secure.
-                      </p>
-                    </div>
+                  <div className="flex items-center gap-2 px-1 text-primary/60">
+                    <Lock className="h-4 w-4 flex-shrink-0" />
+                    <span className="text-xs font-medium">Secure Payment</span>
                   </div>
 
                   <div className="space-y-3">
@@ -422,7 +448,7 @@ export function Checkout({ items, onBack, onOrderComplete }: CheckoutProps) {
                   <span>${subtotal.toLocaleString()}</span>
                 </div>
                 <div className="flex justify-between text-primary/70" style={{ fontSize: '14px' }}>
-                  <span>Shipping</span>
+                  <span>Shipping ({shippingMethod === 'express' ? 'Express' : 'Standard'})</span>
                   <span>${shipping}</span>
                 </div>
                 <div className="flex justify-between text-primary/70" style={{ fontSize: '14px' }}>

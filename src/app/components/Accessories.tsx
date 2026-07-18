@@ -105,7 +105,7 @@ export function Accessories() {
   return (
     <section className="overflow-hidden bg-gradient-to-b from-gray-50 to-white py-16 sm:py-24">
       <div className="mx-auto mb-8 max-w-[1400px] px-4 sm:mb-12 sm:px-6">
-        <h2 className="text-3xl leading-tight text-primary sm:text-4xl lg:text-5xl">
+        <h2 className="text-center text-3xl leading-tight text-primary sm:text-4xl lg:text-5xl">
           Tools that complete your espresso bar
         </h2>
       </div>

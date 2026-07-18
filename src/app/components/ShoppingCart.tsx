@@ -1,4 +1,4 @@
-import { Minus, Plus, ShoppingCart as ShoppingCartIcon, Trash2, X } from 'lucide-react';
+import { Minus, Plus, Trash2, X } from 'lucide-react';
 import { ImageWithFallback } from './figma/ImageWithFallback';
 
 interface CartItem {
@@ -42,14 +42,9 @@ export function ShoppingCart({ isOpen, onClose, items, onUpdateQuantity, onRemov
         className={`absolute bottom-0 right-0 top-0 flex w-full max-w-[460px] flex-col bg-[#fafafa] shadow-[-24px_0_70px_rgba(0,0,0,0.18)] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}
       >
         <header className="flex items-center justify-between border-b border-black/10 px-4 py-4 sm:px-6 sm:py-5">
-          <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 place-items-center rounded-full bg-black text-white">
-              <ShoppingCartIcon className="h-4.5 w-4.5" />
-            </span>
-            <div>
-              <h2 className="text-lg font-semibold leading-tight text-[#171514]">Your cart</h2>
-              <p className="mt-0.5 text-xs text-black/45">{items.length} {items.length === 1 ? 'item' : 'items'}</p>
-            </div>
+          <div>
+            <h2 className="text-lg font-semibold leading-tight text-[#171514]">Your cart</h2>
+            <p className="mt-0.5 text-xs text-black/45">{items.length} {items.length === 1 ? 'item' : 'items'}</p>
           </div>
           <button
             type="button"
@@ -64,10 +59,7 @@ export function ShoppingCart({ isOpen, onClose, items, onUpdateQuantity, onRemov
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
           {items.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center text-center">
-              <span className="grid h-16 w-16 place-items-center rounded-full bg-black/[0.05] text-black/28">
-                <ShoppingCartIcon className="h-7 w-7" />
-              </span>
-              <h3 className="mt-5 font-semibold text-[#171514]">Your cart is empty</h3>
+              <h3 className="font-semibold text-[#171514]">Your cart is empty</h3>
               <p className="mt-1 max-w-[28ch] text-sm leading-5 text-black/45">Choose a machine configuration to get started.</p>
             </div>
           ) : (

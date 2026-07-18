@@ -416,12 +416,18 @@ export function Header({ onCartClick, cartItemCount, onSupportClick, onLogoClick
               </AnimatePresence>
             </div>
             
-            <div className="relative" ref={accountDropdownRef}>
+            <div className="relative order-last" ref={accountDropdownRef}>
               <button 
-                className="hidden lg:block p-2 hover:bg-gray-50 rounded-lg transition-colors"
+                className="hidden items-center gap-2 rounded-lg p-2 transition-colors hover:bg-gray-50 lg:flex"
                 onClick={() => setAccountPopupOpen(!accountPopupOpen)}
+                aria-label={isLoggedIn ? `Open account for ${name.trim() || 'Alex Morgan'}` : 'Open account'}
               >
                 <User className="w-5 h-5 text-primary" />
+                {isLoggedIn && (
+                  <span className="max-w-28 truncate text-sm font-medium text-primary">
+                    {name.trim() || 'Alex Morgan'}
+                  </span>
+                )}
               </button>
 
               <AnimatePresence>

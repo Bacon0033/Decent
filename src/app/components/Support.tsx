@@ -1,4 +1,4 @@
-import { Search, MessageCircle, Mail, X } from 'lucide-react';
+import { BookOpen, CirclePlay, Instagram, Mail, MessageCircle, Rocket, Search, Wrench, X } from 'lucide-react';
 import { useState } from 'react';
 
 export function Support() {
@@ -16,29 +16,29 @@ export function Support() {
   const contactOptions = [
     {
       name: 'WhatsApp',
-      icon: '💬',
+      icon: MessageCircle,
       description: 'Chat with us on WhatsApp',
       action: () => window.open('https://wa.me/1234567890', '_blank')
     },
     {
       name: 'Instagram',
-      icon: '📷',
+      icon: Instagram,
       description: 'Message us on Instagram',
       action: () => window.open('https://instagram.com/decentespresso', '_blank')
     },
     {
       name: 'Email',
-      icon: '✉️',
+      icon: Mail,
       description: 'Send us an email',
       action: () => window.location.href = 'mailto:support@decentespresso.com'
     }
   ];
 
   const quickActions = [
-    { label: 'Getting Started', icon: '🚀' },
-    { label: 'Troubleshooting', icon: '🔧' },
-    { label: 'User Manual', icon: '📖' },
-    { label: 'Video Tutorials', icon: '🎥' }
+    { label: 'Getting Started', icon: Rocket },
+    { label: 'Troubleshooting', icon: Wrench },
+    { label: 'User Manual', icon: BookOpen },
+    { label: 'Video Tutorials', icon: CirclePlay }
   ];
 
   return (
@@ -87,13 +87,13 @@ export function Support() {
             Chat with a real person
           </button>
           
-          {quickActions.map((action) => (
+          {quickActions.map(({ label, icon: Icon }) => (
             <button
-              key={action.label}
+              key={label}
               className="px-6 py-3 bg-white border-2 border-primary/10 text-primary rounded-lg hover:border-accent/30 hover:bg-accent/5 transition-all hover:shadow-lg transform hover:-translate-y-0.5 flex items-center gap-2"
             >
-              <span>{action.icon}</span>
-              {action.label}
+              <Icon className="h-4 w-4" />
+              {label}
             </button>
           ))}
         </div>
@@ -133,16 +133,18 @@ export function Support() {
             </p>
 
             <div className="space-y-4">
-              {contactOptions.map((option) => (
+              {contactOptions.map(({ name, icon: Icon, description, action }) => (
                 <button
-                  key={option.name}
-                  onClick={option.action}
+                  key={name}
+                  onClick={action}
                   className="w-full p-5 bg-white border-2 border-primary/10 rounded-xl hover:border-accent/50 hover:bg-accent/5 transition-all hover:shadow-lg transform hover:-translate-y-0.5 text-left flex items-center gap-4"
                 >
-                  <div className="text-3xl">{option.icon}</div>
+                  <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent/[0.07] text-accent">
+                    <Icon className="h-5 w-5" />
+                  </div>
                   <div>
-                    <div className="text-primary">{option.name}</div>
-                    <div className="text-primary/60">{option.description}</div>
+                    <div className="text-primary">{name}</div>
+                    <div className="text-primary/60">{description}</div>
                   </div>
                 </button>
               ))}
