@@ -432,8 +432,8 @@ const tooltipConfigs: TooltipConfig[] = [
   {
     id: 'groupHead',
     anchorName: 'Group head tooltip',
-    title: 'Group Head',
-    copy: 'Sensors read brew temperature about 1 mm above the puck in real time. A competition-grade shower screen distributes water evenly across the coffee bed.',
+    title: 'Group Head Controller',
+    copy: 'The glass touch pad puts five controls directly on the machine for espresso, steam, hot water, flushing, and stopping an active function, so the DE1 can be operated without the tablet.',
     offset: { x: -510, y: -118 },
   },
   {
