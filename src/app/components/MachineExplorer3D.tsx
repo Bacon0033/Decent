@@ -164,7 +164,7 @@ function getHeroScrollHeightVh() {
     0,
     1,
   );
-  return Math.round(HERO_SCROLL_HEIGHT_VH * (1 + laptopAdjustment * 0.18));
+  return Math.round(HERO_SCROLL_HEIGHT_VH * (1 + laptopAdjustment * 0.26));
 }
 
 const ANIMATION_SCROLL_END = 13 / 22;
