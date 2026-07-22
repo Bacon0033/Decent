@@ -91,6 +91,12 @@ interface TooltipHold {
   anchors: string[];
 }
 
+interface MobileFocusPlan {
+  fromAnchor: string | null;
+  toAnchor: string | null;
+  mix: number;
+}
+
 interface TourChapter {
   id: string;
   label: string;
@@ -347,6 +353,51 @@ function buildTooltipHolds(animations: THREE.AnimationClip[]): TooltipHold[] {
     end: Number(positionTrack.times[Math.min(cue.endFrame, lastFrame)]),
     anchors: [...cue.anchors],
   }));
+}
+
+function getMobileFocusPlan(holds: TooltipHold[], animationTime: number): MobileFocusPlan | null {
+  if (!holds.length) return null;
+
+  const firstHold = holds[0];
+  const firstAnchor = firstHold.anchors[0] ?? null;
+  if (animationTime < firstHold.start) {
+    const leadStart = Math.max(0, firstHold.start - 0.9);
+    if (animationTime <= leadStart) return null;
+    return {
+      fromAnchor: null,
+      toAnchor: firstAnchor,
+      mix: THREE.MathUtils.smoothstep(animationTime, leadStart, firstHold.start),
+    };
+  }
+
+  for (let index = 0; index < holds.length; index += 1) {
+    const hold = holds[index];
+    const anchor = hold.anchors[0] ?? null;
+    if (animationTime <= hold.end) {
+      return { fromAnchor: anchor, toAnchor: anchor, mix: 0 };
+    }
+
+    const nextHold = holds[index + 1];
+    if (nextHold && animationTime < nextHold.start) {
+      return {
+        fromAnchor: anchor,
+        toAnchor: nextHold.anchors[0] ?? null,
+        mix: THREE.MathUtils.smoothstep(animationTime, hold.end, nextHold.start),
+      };
+    }
+  }
+
+  const finalHold = holds[holds.length - 1];
+  const releaseEnd = finalHold.end + 0.65;
+  if (animationTime < releaseEnd) {
+    return {
+      fromAnchor: finalHold.anchors[0] ?? null,
+      toAnchor: null,
+      mix: THREE.MathUtils.smoothstep(animationTime, finalHold.end, releaseEnd),
+    };
+  }
+
+  return null;
 }
 
 function getRenderQualityProfile(width: number, height: number): RenderQualityProfile {
@@ -1452,6 +1503,10 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
     let hasFallbackCameraOffset = false;
     let mobileFocusShiftX = 0;
     let mobileFocusShiftY = 0;
+    const mobileFocusFromNdc = new THREE.Vector2();
+    const mobileFocusToNdc = new THREE.Vector2();
+    const mobileFocusNdc = new THREE.Vector2();
+    const mobileFocusWorldPosition = new THREE.Vector3();
 
     const setRendererPixelRatio = (pixelRatio: number) => {
       renderQuality = {
@@ -2117,19 +2172,32 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
 
         let targetFocusShiftX = 0;
         let targetFocusShiftY = 0;
-        const focusAnchorName = activeHold?.anchors[0];
-        const focusAnchor = focusAnchorName
-          ? getObjectByBlenderName(sceneRootRef.current ?? scene, focusAnchorName)
+        const focusPlan = mode === 'hero' && isPhoneLayoutRef.current && featureProgress < 0.001
+          ? getMobileFocusPlan(tooltipHoldsRef.current, animationTime)
           : null;
-        if (mode === 'hero' && isPhoneLayoutRef.current && focusAnchor && featureProgress < 0.001) {
+        if (focusPlan) {
           scene.updateMatrixWorld(true);
           renderCamera.updateMatrixWorld(true);
-          const projectedFocus = objectWorldPosition(focusAnchor).project(renderCamera);
-          targetFocusShiftX = clamp(projectedFocus.x, -0.82, 0.82);
-          targetFocusShiftY = clamp(projectedFocus.y - 0.08, -0.72, 0.72);
+
+          const projectAnchorToNdc = (anchorName: string | null, target: THREE.Vector2) => {
+            target.set(0, 0);
+            if (!anchorName) return;
+
+            const anchor = getObjectByBlenderName(sceneRootRef.current ?? scene, anchorName);
+            if (!anchor) return;
+
+            objectWorldPosition(anchor, mobileFocusWorldPosition).project(renderCamera);
+            target.set(mobileFocusWorldPosition.x, mobileFocusWorldPosition.y - 0.08);
+          };
+
+          projectAnchorToNdc(focusPlan.fromAnchor, mobileFocusFromNdc);
+          projectAnchorToNdc(focusPlan.toAnchor, mobileFocusToNdc);
+          mobileFocusNdc.lerpVectors(mobileFocusFromNdc, mobileFocusToNdc, focusPlan.mix);
+          targetFocusShiftX = clamp(mobileFocusNdc.x, -0.82, 0.82);
+          targetFocusShiftY = clamp(mobileFocusNdc.y, -0.72, 0.72);
         }
-        mobileFocusShiftX = THREE.MathUtils.damp(mobileFocusShiftX, targetFocusShiftX, 8.5, delta);
-        mobileFocusShiftY = THREE.MathUtils.damp(mobileFocusShiftY, targetFocusShiftY, 8.5, delta);
+        mobileFocusShiftX = THREE.MathUtils.damp(mobileFocusShiftX, targetFocusShiftX, 10.5, delta);
+        mobileFocusShiftY = THREE.MathUtils.damp(mobileFocusShiftY, targetFocusShiftY, 10.5, delta);
         if (Math.abs(mobileFocusShiftX) > 0.0001 || Math.abs(mobileFocusShiftY) > 0.0001) {
           renderCamera.projectionMatrix.elements[8] += mobileFocusShiftX;
           renderCamera.projectionMatrix.elements[9] += mobileFocusShiftY;
