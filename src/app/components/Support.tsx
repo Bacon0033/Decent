@@ -65,13 +65,28 @@ export function Support() {
 
         {/* AI Response */}
         {showAIResponse && (
-          <div className="mt-8 p-6 bg-accent/5 rounded-2xl border border-accent/10 text-left">
-            <div className="flex items-start gap-4">
-              <div className="w-8 h-8 bg-accent rounded-full flex items-center justify-center flex-shrink-0 mt-1">
-                <MessageCircle className="w-4 h-4 text-white" />
+          <div
+            role="status"
+            aria-live="polite"
+            className="mt-8 animate-in overflow-hidden rounded-lg border border-primary/15 bg-white text-left shadow-[0_12px_34px_rgba(24,23,21,0.08)] fade-in slide-in-from-bottom-2 duration-300"
+          >
+            <div className="flex items-start gap-4 p-5 sm:gap-5 sm:p-6">
+              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-white shadow-sm">
+                <MessageCircle className="h-[18px] w-[18px]" aria-hidden="true" />
               </div>
-              <div className="flex-1">
-                <p className="text-primary/80">AI response goes here.</p>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <p className="text-xs font-medium uppercase tracking-[0.14em] text-primary/55">
+                    Support assistant
+                  </p>
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+                </div>
+                <p className="mt-2 text-base leading-7 text-primary">
+                  We can help with <span className="font-medium">“{searchQuery.trim()}”</span>.
+                </p>
+                <p className="mt-1 text-sm leading-6 text-primary/65">
+                  Start with the relevant guides below, or chat with the support team for help with your specific setup.
+                </p>
               </div>
             </div>
           </div>
