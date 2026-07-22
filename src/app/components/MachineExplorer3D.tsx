@@ -154,6 +154,19 @@ const tooltipFrameCues = [
 ] as const;
 
 const HERO_SCROLL_HEIGHT_VH = 2700;
+const DESKTOP_SCROLL_PACING_REFERENCE_HEIGHT = 1200;
+
+function getHeroScrollHeightVh() {
+  if (typeof window === 'undefined' || window.innerWidth < 640) return HERO_SCROLL_HEIGHT_VH;
+
+  const laptopAdjustment = clamp(
+    (DESKTOP_SCROLL_PACING_REFERENCE_HEIGHT - window.innerHeight) / 500,
+    0,
+    1,
+  );
+  return Math.round(HERO_SCROLL_HEIGHT_VH * (1 + laptopAdjustment * 0.18));
+}
+
 const ANIMATION_SCROLL_END = 13 / 22;
 const INTRO_SCROLL_FRACTION = ANIMATION_SCROLL_END * 0.08;
 const TRANSITION_SCROLL_WEIGHT = 2.6;
@@ -920,6 +933,7 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
   const introSidebarClearedRef = useRef(false);
   const [isPhoneLayout, setIsPhoneLayout] = useState(false);
   const isPhoneLayoutRef = useRef(false);
+  const [heroScrollHeightVh, setHeroScrollHeightVh] = useState(getHeroScrollHeightVh);
 
   useEffect(() => {
     sidebarLayoutModeRef.current = sidebarLayoutMode;
@@ -998,6 +1012,7 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
       const isPhone = window.innerWidth < 640;
       isPhoneLayoutRef.current = isPhone;
       setIsPhoneLayout(isPhone);
+      setHeroScrollHeightVh(getHeroScrollHeightVh());
       const step = isPhone ? clamp(window.innerHeight * 0.052, 40, 46) : clamp(window.innerHeight * 0.055, 44, 64);
       const responsiveRadius = isPhone
         ? 2
@@ -2399,7 +2414,7 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
         : 'relative z-0'} bg-[#0f0e0d] text-white transition-opacity duration-300 ${
         isClosing ? 'opacity-0' : 'opacity-100'
       }`}
-      style={mode === 'hero' ? { height: `${HERO_SCROLL_HEIGHT_VH}vh` } : undefined}
+      style={mode === 'hero' ? { height: `${heroScrollHeightVh}vh` } : undefined}
     >
       <div className={mode === 'overlay' ? 'relative h-[560vh]' : 'contents'}>
         <div className="sticky top-0 h-screen overflow-hidden">
