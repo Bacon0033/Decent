@@ -4,8 +4,9 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { publicAsset } from '../lib/publicAsset';
 
-const MODEL_URL = '/models/espresso_machine_interactive_meshopt.glb';
+const MODEL_URL = publicAsset('/models/espresso_machine_interactive_meshopt.glb');
 
 type ProductModelViewerProps = {
   finish?: 'black' | 'transparent';

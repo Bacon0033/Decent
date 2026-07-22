@@ -22,4 +22,8 @@ npm run dev
 npm run build
 ```
 
+<<<<<<< HEAD
 The optimized site is generated in `dist/`.
+=======
+The optimized site is generated in `dist/`.
+>>>>>>> 2fd74752fa391a6e40b8902187c3c0abed69a950

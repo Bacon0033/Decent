@@ -12,6 +12,7 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { de1FeatureShowcaseItems } from '../data/de1FeatureShowcase';
 import { productGallery } from '../data/productGallery';
+import { publicAsset } from '../lib/publicAsset';
 
 interface MachineExplorer3DProps {
   onClose?: () => void;
@@ -101,12 +102,12 @@ type CompassDestination =
   | { id: string; label: string; kind: 'tour'; frame: number }
   | { id: string; label: string; kind: 'feature'; progress: number };
 
-const MODEL_URL = '/models/espresso_machine_interactive_meshopt.glb';
-const CAMERA_ANIMATION_URL = '/models/decent_camera_animation.json';
-const FALLBACK_MODEL_URL = '/models/decent_scroll_animation_working_optimized.glb';
-const ENVIRONMENT_MODEL_URL = '/models/decent_scroll_environment_optimized.glb';
-const COUNTERTOP_MODEL_URL = '/models/decent_scroll_animation_working_optimized.glb';
-const ANNOTATED_VIDEO_URL = '/videos/de1-scroll-annotated-scrub.mp4';
+const MODEL_URL = publicAsset('/models/espresso_machine_interactive_meshopt.glb');
+const CAMERA_ANIMATION_URL = publicAsset('/models/decent_camera_animation.json');
+const FALLBACK_MODEL_URL = publicAsset('/models/decent_scroll_animation_working_optimized.glb');
+const ENVIRONMENT_MODEL_URL = publicAsset('/models/decent_scroll_environment_optimized.glb');
+const COUNTERTOP_MODEL_URL = publicAsset('/models/decent_scroll_animation_working_optimized.glb');
+const ANNOTATED_VIDEO_URL = publicAsset('/videos/de1-scroll-annotated-scrub.mp4');
 const ANNOTATED_VIDEO_TOTAL_FRAMES = 510;
 const ANNOTATED_VIDEO_FEATURE_START_FRAME = 350;
 

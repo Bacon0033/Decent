@@ -1,8 +1,9 @@
 import { ArrowRight } from 'lucide-react';
+import { publicAsset } from '../lib/publicAsset';
 
-const countertopImage = '/images/decent/counter-mirror-01.avif';
-const countersunkImage = '/images/decent/countersunk-mirror-03.avif';
-const cartImage = '/images/decent/cart-mirror-01.avif';
+const countertopImage = publicAsset('/images/decent/counter-mirror-01.avif');
+const countersunkImage = publicAsset('/images/decent/countersunk-mirror-03.avif');
+const cartImage = publicAsset('/images/decent/cart-mirror-01.avif');
 
 export function SetupCards() {
   const setups = [

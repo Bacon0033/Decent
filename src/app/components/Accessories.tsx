@@ -1,4 +1,5 @@
 import { ArrowRight } from 'lucide-react';
+import { publicAsset } from '../lib/publicAsset';
 
 const accessories = [
   {
@@ -71,7 +72,10 @@ const accessories = [
     benefit: 'Purpose-built tools for routine group-head care.',
     image: '/images/decent/tools.avif',
   },
-];
+].map((accessory) => ({
+  ...accessory,
+  image: publicAsset(accessory.image),
+}));
 
 function AccessorySet({ duplicate = false }: { duplicate?: boolean }) {
   return (

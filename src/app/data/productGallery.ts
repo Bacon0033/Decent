@@ -1,4 +1,6 @@
-export const productGallery = [
+import { publicAsset } from '../lib/publicAsset';
+
+const galleryImages = [
   {
     src: '/images/de1-gallery/de1pro-black-wood.jpg',
     alt: 'Black DE1 Pro with wood portafilter handles',
@@ -31,4 +33,9 @@ export const productGallery = [
     src: '/images/de1-gallery/de1-transparent.jpg',
     alt: 'Transparent-sided DE1 machine showing its internal components',
   },
-] as const;
+];
+
+export const productGallery = galleryImages.map((image) => ({
+  ...image,
+  src: publicAsset(image.src),
+}));

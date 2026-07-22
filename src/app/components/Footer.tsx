@@ -1,4 +1,5 @@
 import { ArrowRight, ArrowUpRight, Facebook, Instagram, Youtube } from 'lucide-react';
+import { publicAsset } from '../lib/publicAsset';
 
 const footerGroups = [
   {
@@ -56,7 +57,7 @@ export function Footer() {
       <div className="mx-auto max-w-[1400px] px-4 py-12 sm:px-6 sm:py-16">
         <div className="footer-top-grid grid gap-10 border-b border-white/10 pb-10 sm:gap-14 sm:pb-14">
           <div className="max-w-md">
-            <img src="/images/decent/decent-wordmark.png" alt="decent" width="373" height="135" loading="lazy" decoding="async" className="decent-wordmark-light h-auto w-[104px]" />
+            <img src={publicAsset('/images/decent/decent-wordmark.png')} alt="decent" width="373" height="135" loading="lazy" decoding="async" className="decent-wordmark-light h-auto w-[104px]" />
             <h3 className="mt-5 text-2xl leading-tight sm:text-3xl">Subscribe to Decent emails.</h3>
             <p className="mt-4 text-sm leading-6 text-white/62">
               Submit your email to receive product news, software updates, brewing ideas, and community highlights.
@@ -102,7 +103,7 @@ export function Footer() {
 
         <div className="flex flex-col gap-7 pt-8 md:flex-row md:items-center md:justify-between">
           <div>
-            <img src="/images/decent/decent-wordmark.png" alt="decent" width="373" height="135" loading="lazy" decoding="async" className="decent-wordmark-light h-auto w-[92px]" />
+            <img src={publicAsset('/images/decent/decent-wordmark.png')} alt="decent" width="373" height="135" loading="lazy" decoding="async" className="decent-wordmark-light h-auto w-[92px]" />
             <p className="mt-1 text-xs text-white/60">Placeholder slogan.</p>
           </div>
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, Play } from 'lucide-react';
+import { publicAsset } from '../lib/publicAsset';
 
 interface FeedVideo {
   id: string;
@@ -24,7 +25,10 @@ interface ContentFeed {
 }
 
 async function fetchContentFeed(signal: AbortSignal) {
-  for (const url of ['/api/content-feed', '/content-feed.json']) {
+  const feedUrls = import.meta.env.DEV
+    ? ['/api/content-feed', publicAsset('/content-feed.json')]
+    : [publicAsset('/content-feed.json')];
+  for (const url of feedUrls) {
     try {
       const response = await fetch(url, { signal });
       const contentType = response.headers.get('content-type') ?? '';
@@ -144,7 +148,7 @@ export function VideoAndBlog() {
                   className="group flex gap-3 rounded-lg px-0 py-3 transition-colors hover:bg-gray-50 sm:gap-4 sm:p-3"
                 >
                   <img
-                    src={post.thumbnail || '/images/decent/de1pro_v146_360.avif'}
+                    src={post.thumbnail || publicAsset('/images/decent/de1pro_v146_360.avif')}
                     alt=""
                     width="600"
                     height="450"
@@ -154,7 +158,7 @@ export function VideoAndBlog() {
                       const image = event.currentTarget;
                       if (image.dataset.fallbackApplied === 'true') return;
                       image.dataset.fallbackApplied = 'true';
-                      image.src = '/images/decent/de1pro_v146_360.avif';
+                      image.src = publicAsset('/images/decent/de1pro_v146_360.avif');
                     }}
                     className="h-20 w-24 flex-shrink-0 rounded-md object-cover sm:h-24 sm:w-28"
                   />

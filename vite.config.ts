@@ -74,5 +74,6 @@ function cacheStaticAssets(): Plugin {
 }
 
 export default defineConfig({
+  base: './',
   plugins: [figmaAssetFallback(), contentFeedProxy(), cacheStaticAssets(), react(), tailwindcss()],
 });

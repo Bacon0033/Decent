@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Menu, Search, User, Globe, ChevronDown, ShoppingCart, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { publicAsset } from '../lib/publicAsset';
 
 interface HeaderProps {
   onCartClick: () => void;
@@ -214,7 +215,7 @@ export function Header({ onCartClick, cartItemCount, onSupportClick, onLogoClick
             className="flex items-center hover:opacity-80 transition-opacity py-2"
             aria-label="Decent home"
           >
-            <img src="/images/decent/decent-wordmark.png" alt="decent" width="373" height="135" decoding="async" className="h-auto w-[96px] sm:w-[102px]" />
+            <img src={publicAsset('/images/decent/decent-wordmark.png')} alt="decent" width="373" height="135" decoding="async" className="h-auto w-[96px] sm:w-[102px]" />
           </button>
 
           {/* Desktop Navigation */}

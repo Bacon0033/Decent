@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, ChevronDown, ChevronUp, Minus, Plus, ShoppingCart, Star, X } from 'lucide-react';
 import { ProductModelViewer } from './ProductModelViewer';
 import { productGallery } from '../data/productGallery';
+import { publicAsset } from '../lib/publicAsset';
 
 export type DE1Model = 'DE1PRO' | 'DE1XL' | 'DE1XXL';
 export type DE1Finish = 'black' | 'transparent';
@@ -122,7 +123,10 @@ const pairedAccessories: RecommendedAccessory[] = [
     image: '/images/decent/portafilter.avif',
     detail: 'A 58 mm replacement head; handle and basket are sold separately.',
   },
-];
+].map((accessory) => ({
+  ...accessory,
+  image: publicAsset(accessory.image),
+}));
 
 interface ProductPageProps {
   initialModel?: DE1Model;

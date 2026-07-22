@@ -10,6 +10,7 @@ import { Ambassadors } from './components/Ambassadors';
 import { Footer } from './components/Footer';
 import { ShoppingCart } from './components/ShoppingCart';
 import type { DE1Model, ProductSelection, RecommendedAccessory } from './components/ProductPage';
+import { publicAsset } from './lib/publicAsset';
 
 const Checkout = lazy(() => import('./components/Checkout').then((module) => ({ default: module.Checkout })));
 const OrderSuccess = lazy(() => import('./components/OrderSuccess').then((module) => ({ default: module.OrderSuccess })));
@@ -117,7 +118,7 @@ export default function App() {
         name: selection.model,
         price: selection.price,
         quantity: selection.quantity,
-        image: '/images/decent/de1pro_v146_360.avif',
+        image: publicAsset('/images/decent/de1pro_v146_360.avif'),
         variant: `${selection.finish}, ${selection.voltage}`,
       }];
     });
