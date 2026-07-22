@@ -79,6 +79,11 @@ export function VideoAndBlog() {
                 <img
                   src={primaryVideo.thumbnail}
                   alt=""
+                  width="480"
+                  height="360"
+                  loading="lazy"
+                  decoding="async"
+                  crossOrigin="anonymous"
                   className="h-64 w-full object-cover sm:h-80"
                 />
                 <div className="absolute inset-0 flex items-center justify-center bg-black/30 transition-colors group-hover:bg-black/20">
@@ -105,7 +110,7 @@ export function VideoAndBlog() {
                   aria-label={`Watch ${video.title} on YouTube`}
                   title={video.title}
                 >
-                  <img src={video.thumbnail} alt="" className="h-24 w-full object-cover" />
+                  <img src={video.thumbnail} alt="" width="480" height="360" loading="lazy" decoding="async" crossOrigin="anonymous" className="h-24 w-full object-cover" />
                   <div className="absolute inset-0 flex items-center justify-center bg-black/30 transition-colors group-hover:bg-black/20">
                     <span className="grid h-10 w-10 place-items-center rounded-full bg-white/90">
                       <Play className="ml-0.5 h-5 w-5 text-primary" />
@@ -141,13 +146,23 @@ export function VideoAndBlog() {
                   <img
                     src={post.thumbnail || '/images/decent/de1pro_v146_360.avif'}
                     alt=""
+                    width="600"
+                    height="450"
+                    loading="lazy"
+                    decoding="async"
+                    onError={(event) => {
+                      const image = event.currentTarget;
+                      if (image.dataset.fallbackApplied === 'true') return;
+                      image.dataset.fallbackApplied = 'true';
+                      image.src = '/images/decent/de1pro_v146_360.avif';
+                    }}
                     className="h-20 w-24 flex-shrink-0 rounded-md object-cover sm:h-24 sm:w-28"
                   />
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <h3 className="line-clamp-2 text-primary transition-colors group-hover:text-accent">
                       {post.title}
                     </h3>
-                    <p className="line-clamp-2 text-sm leading-5 text-primary/60">{post.summary}</p>
+                    <p className="line-clamp-2 text-sm leading-5 text-primary/70">{post.summary}</p>
                   </div>
                 </a>
               )) : Array.from({ length: 4 }, (_, index) => (

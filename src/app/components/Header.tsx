@@ -10,6 +10,9 @@ interface HeaderProps {
   onProductClick?: (model: 'DE1PRO' | 'DE1XL' | 'DE1XXL') => void;
 }
 
+const DEFAULT_ACCOUNT_NAME = 'First Last';
+const DEFAULT_ACCOUNT_EMAIL = 'firstlast@mail.com';
+
 export function Header({ onCartClick, cartItemCount, onSupportClick, onLogoClick, onProductClick }: HeaderProps) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [headerVisibility, setHeaderVisibility] = useState(1);
@@ -24,6 +27,8 @@ export function Header({ onCartClick, cartItemCount, onSupportClick, onLogoClick
   const [email, setEmail] = useState('');
   const [verificationCode, setVerificationCode] = useState('');
   const [password, setPassword] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [profileNewPassword, setProfileNewPassword] = useState('');
   const [name, setName] = useState('');
   const [contactMessage, setContactMessage] = useState('');
   const [contactSubject, setContactSubject] = useState('');
@@ -171,6 +176,8 @@ export function Header({ onCartClick, cartItemCount, onSupportClick, onLogoClick
 
   const handleLogin = () => {
     // Simulate login
+    setName((currentName) => currentName.trim() || DEFAULT_ACCOUNT_NAME);
+    setEmail((currentEmail) => currentEmail.trim() || DEFAULT_ACCOUNT_EMAIL);
     setIsLoggedIn(true);
     setAccountStep('dashboard');
   };
@@ -180,6 +187,8 @@ export function Header({ onCartClick, cartItemCount, onSupportClick, onLogoClick
     setAccountStep('login');
     setEmail('');
     setPassword('');
+    setCurrentPassword('');
+    setProfileNewPassword('');
     setName('');
     setVerificationCode('');
   };
@@ -205,13 +214,13 @@ export function Header({ onCartClick, cartItemCount, onSupportClick, onLogoClick
             className="flex items-center hover:opacity-80 transition-opacity py-2"
             aria-label="Decent home"
           >
-            <img src="/images/decent/decent-wordmark.png" alt="decent" className="h-auto w-[96px] sm:w-[102px]" />
+            <img src="/images/decent/decent-wordmark.png" alt="decent" width="373" height="135" decoding="async" className="h-auto w-[96px] sm:w-[102px]" />
           </button>
 
           {/* Desktop Navigation */}
           <nav className="hidden items-center gap-8 lg:flex">
             <div 
-              className="relative"
+              className="nav-dropdown-trigger relative"
               onMouseEnter={() => setOpenDropdown('machines')}
               onMouseLeave={() => setOpenDropdown(null)}
             >
@@ -236,7 +245,7 @@ export function Header({ onCartClick, cartItemCount, onSupportClick, onLogoClick
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -10 }}
                     transition={{ duration: 0.2, ease: "easeOut" }}
-                    className="absolute top-full left-0 mt-1 w-56 bg-white rounded-xl shadow-xl border border-gray-100 p-1 overflow-hidden"
+                    className="absolute left-0 top-full mt-6 w-56 overflow-hidden rounded-xl border border-gray-100 bg-white p-1 shadow-xl"
                   >
                     <a href="https://decentespresso.com/bengle" target="_blank" rel="noreferrer" className="block px-4 py-3 rounded-lg hover:bg-accent/10 hover:text-accent transition-all">Bengle</a>
                     {(['DE1PRO', 'DE1XL', 'DE1XXL'] as const).map((model) => (
@@ -264,7 +273,7 @@ export function Header({ onCartClick, cartItemCount, onSupportClick, onLogoClick
             <a href="#why-decent" className="text-primary hover:text-accent transition-colors">Why Decent?</a>
             
             <div 
-              className="relative"
+              className="nav-dropdown-trigger relative"
               onMouseEnter={() => setOpenDropdown('learn')}
               onMouseLeave={() => setOpenDropdown(null)}
             >
@@ -284,7 +293,7 @@ export function Header({ onCartClick, cartItemCount, onSupportClick, onLogoClick
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -10 }}
                     transition={{ duration: 0.2, ease: "easeOut" }}
-                    className="absolute top-full left-0 mt-1 w-56 bg-white rounded-xl shadow-xl border border-gray-100 p-1 overflow-hidden"
+                    className="absolute left-0 top-full mt-6 w-56 overflow-hidden rounded-xl border border-gray-100 bg-white p-1 shadow-xl"
                   >
                     <a href="#" className="block px-4 py-3 rounded-lg hover:bg-accent/10 hover:text-accent transition-all">Blog</a>
                     <a href="#" className="block px-4 py-3 rounded-lg hover:bg-accent/10 hover:text-accent transition-all">Videos</a>
@@ -296,7 +305,7 @@ export function Header({ onCartClick, cartItemCount, onSupportClick, onLogoClick
             </div>
 
             <div 
-              className="relative"
+              className="nav-dropdown-trigger relative"
               onMouseEnter={() => setOpenDropdown('visit')}
               onMouseLeave={() => setOpenDropdown(null)}
             >
@@ -316,7 +325,7 @@ export function Header({ onCartClick, cartItemCount, onSupportClick, onLogoClick
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -10 }}
                     transition={{ duration: 0.2, ease: "easeOut" }}
-                    className="absolute top-full left-0 mt-1 w-56 bg-white rounded-xl shadow-xl border border-gray-100 p-1 overflow-hidden"
+                    className="absolute left-0 top-full mt-6 w-56 overflow-hidden rounded-xl border border-gray-100 bg-white p-1 shadow-xl"
                   >
                     <a href="#" className="block px-4 py-3 rounded-lg hover:bg-accent/10 hover:text-accent transition-all">Factory Café</a>
                     <a href="#" className="block px-4 py-3 rounded-lg hover:bg-accent/10 hover:text-accent transition-all">Ambassadors</a>
@@ -352,7 +361,7 @@ export function Header({ onCartClick, cartItemCount, onSupportClick, onLogoClick
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -10 }}
                     transition={{ duration: 0.2 }}
-                    className="fixed left-4 right-4 top-[72px] z-50 mt-2 w-auto overflow-hidden rounded-lg border border-gray-100 bg-white shadow-lg sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:w-80"
+                    className="fixed left-4 right-4 top-[72px] z-50 mt-2 w-auto overflow-hidden rounded-lg border border-gray-100 bg-white shadow-lg sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-6 sm:w-80"
                   >
                     <div className="p-3 border-b border-gray-100">
                       <input
@@ -420,12 +429,12 @@ export function Header({ onCartClick, cartItemCount, onSupportClick, onLogoClick
               <button 
                 className="hidden items-center gap-2 rounded-lg p-2 transition-colors hover:bg-gray-50 lg:flex"
                 onClick={() => setAccountPopupOpen(!accountPopupOpen)}
-                aria-label={isLoggedIn ? `Open account for ${name.trim() || 'Alex Morgan'}` : 'Open account'}
+                aria-label={isLoggedIn ? `Open account for ${name.trim() || DEFAULT_ACCOUNT_NAME}` : 'Open account'}
               >
                 <User className="w-5 h-5 text-primary" />
                 {isLoggedIn && (
                   <span className="max-w-28 truncate text-sm font-medium text-primary">
-                    {name.trim() || 'Alex Morgan'}
+                    {name.trim() || DEFAULT_ACCOUNT_NAME}
                   </span>
                 )}
               </button>
@@ -437,7 +446,7 @@ export function Header({ onCartClick, cartItemCount, onSupportClick, onLogoClick
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -10 }}
                     transition={{ duration: 0.2 }}
-                    className="absolute right-0 mt-2 w-96 bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden z-50"
+                    className="absolute right-0 z-50 mt-6 w-96 overflow-hidden rounded-xl border border-gray-100 bg-white shadow-lg"
                   >
                     {!isLoggedIn && accountStep === 'login' && (
                       <div className="p-6">
@@ -583,7 +592,7 @@ export function Header({ onCartClick, cartItemCount, onSupportClick, onLogoClick
                       <div className="p-4">
                         <div className="px-4 py-3 border-b border-gray-100">
                           <p className="text-sm text-gray-500">Signed in as</p>
-                          <p className="text-primary">{name || email}</p>
+                          <p className="text-primary">{name.trim() || DEFAULT_ACCOUNT_NAME}</p>
                         </div>
                         <div className="py-2">
                           <button 
@@ -750,7 +759,7 @@ export function Header({ onCartClick, cartItemCount, onSupportClick, onLogoClick
                             <p className="text-sm text-gray-600">Thank you for joining the Decent family. We're excited to help you on your espresso journey.</p>
                           </div>
 
-                          <div className="p-4 bg-accent/5 rounded-lg border-l-2 border-accent">
+                          <div className="p-4 bg-gray-50 rounded-lg">
                             <div className="flex justify-between items-start mb-2">
                               <p className="text-sm text-gray-600">You</p>
                               <p className="text-xs text-gray-400">1 day ago</p>
@@ -784,6 +793,12 @@ export function Header({ onCartClick, cartItemCount, onSupportClick, onLogoClick
                             </svg>
                           </button>
                           <h3 className="text-primary">Find an Ambassador</h3>
+                          <button
+                            type="button"
+                            className="ml-auto text-xs font-medium text-gray-400 transition-colors hover:text-gray-600"
+                          >
+                            View on Map
+                          </button>
                         </div>
                         
                         <div className="mb-4">
@@ -858,15 +873,32 @@ export function Header({ onCartClick, cartItemCount, onSupportClick, onLogoClick
                             <input
                               type="password"
                               placeholder="Leave blank to keep current"
+                              value={profileNewPassword}
+                              onChange={(e) => setProfileNewPassword(e.target.value)}
                               className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-accent/20"
+                            />
+                          </div>
+                          <div className="border-t border-gray-100 pt-4">
+                            <label className="block text-sm text-gray-600 mb-2">Current Password</label>
+                            <input
+                              type="password"
+                              placeholder="Required to save changes"
+                              value={currentPassword}
+                              onChange={(e) => setCurrentPassword(e.target.value)}
+                              className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-accent/20"
+                              autoComplete="current-password"
+                              required
                             />
                           </div>
                           <button
                             onClick={() => {
                               console.log('Profile updated');
+                              setCurrentPassword('');
+                              setProfileNewPassword('');
                               setAccountStep('dashboard');
                             }}
-                            className="w-full px-4 py-3 bg-[#2d2b2a] hover:bg-[#1a1918] text-white rounded-lg transition-all"
+                            disabled={!currentPassword.trim()}
+                            className="w-full px-4 py-3 bg-[#2d2b2a] hover:bg-[#1a1918] text-white rounded-lg transition-all disabled:cursor-not-allowed disabled:opacity-40"
                           >
                             Save Changes
                           </button>
@@ -983,6 +1015,8 @@ export function Header({ onCartClick, cartItemCount, onSupportClick, onLogoClick
               <button 
                 className="p-2 hover:bg-gray-50 rounded-lg transition-colors"
                 onClick={() => setLanguageDropdownOpen(!languageDropdownOpen)}
+                aria-label="Choose language"
+                aria-expanded={languageDropdownOpen}
               >
                 <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-6 h-6 text-primary">
                   <path d="M20.58 19.37L17.59 11.01C17.38 10.46 16.91 10.12 16.37 10.12C15.83 10.12 15.37 10.46 15.14 11.03L12.16 19.37C12.02 19.76 12.22 20.19 12.61 20.33C13 20.47 13.43 20.27 13.57 19.88L14.19 18.15H18.54L19.16 19.88C19.27 20.19 19.56 20.38 19.87 20.38C19.95 20.38 20.04 20.37 20.12 20.34C20.51 20.2 20.71 19.77 20.57 19.38L20.58 19.37ZM14.74 16.64L16.38 12.05L18.02 16.64H14.74ZM12.19 7.85C9.92999 11.42 7.89 13.58 5.41 15.02C5.29 15.09 5.16 15.12 5.04 15.12C4.78 15.12 4.53 14.99 4.39 14.75C4.18 14.39 4.3 13.93 4.66 13.73C6.75999 12.51 8.48 10.76 10.41 7.86H4.12C3.71 7.86 3.37 7.52 3.37 7.11C3.37 6.7 3.71 6.36 4.12 6.36H7.87V4.38C7.87 3.97 8.21 3.63 8.62 3.63C9.02999 3.63 9.37 3.97 9.37 4.38V6.36H13.12C13.53 6.36 13.87 6.7 13.87 7.11C13.87 7.52 13.53 7.86 13.12 7.86H12.18L12.19 7.85ZM12.23 15.12C12.1 15.12 11.97 15.09 11.85 15.02C11.2 14.64 10.57 14.22 9.97999 13.78C9.64999 13.53 9.58 13.06 9.83 12.73C10.08 12.4 10.55 12.33 10.88 12.58C11.42 12.99 12.01 13.37 12.61 13.72C12.97 13.93 13.09 14.39 12.88 14.75C12.74 14.99 12.49 15.12 12.23 15.12Z" fill="currentColor" />
@@ -996,7 +1030,7 @@ export function Header({ onCartClick, cartItemCount, onSupportClick, onLogoClick
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -10 }}
                     transition={{ duration: 0.2 }}
-                    className="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-lg border border-gray-100 py-2 overflow-hidden z-50"
+                    className="absolute right-0 z-50 mt-6 w-48 overflow-hidden rounded-xl border border-gray-100 bg-white py-2 shadow-lg"
                   >
                     {[
                       'English',

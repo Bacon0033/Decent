@@ -1,5 +1,5 @@
 import { Minus, Plus, Trash2, X } from 'lucide-react';
-import { ImageWithFallback } from './figma/ImageWithFallback';
+import { SafeImage } from './SafeImage';
 
 interface CartItem {
   id: string;
@@ -35,7 +35,7 @@ export function ShoppingCart({ isOpen, onClose, items, onUpdateQuantity, onRemov
         tabIndex={isOpen ? 0 : -1}
       />
 
-      <aside
+      <div
         role="dialog"
         aria-modal="true"
         aria-label="Shopping cart"
@@ -67,7 +67,7 @@ export function ShoppingCart({ isOpen, onClose, items, onUpdateQuantity, onRemov
               {items.map((item) => (
                 <article key={item.id} className="flex gap-3 rounded-lg border border-black/8 bg-white p-3 sm:gap-4 sm:p-3.5">
                   <div className="h-18 w-18 shrink-0 overflow-hidden rounded-md bg-[#f1f1ef] sm:h-20 sm:w-20">
-                    <ImageWithFallback src={item.image} alt={item.name} className="h-full w-full object-cover" />
+                    <SafeImage src={item.image} alt={item.name} className="h-full w-full object-cover" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-3">
@@ -117,7 +117,7 @@ export function ShoppingCart({ isOpen, onClose, items, onUpdateQuantity, onRemov
             </button>
           </footer>
         )}
-      </aside>
+      </div>
     </div>
   );
 }

@@ -30,7 +30,7 @@ export function WhyDecent() {
                 </div>
               </div>
 
-              <div className="text-xl leading-none" style={{ color: '#d5a72f' }} aria-label="5 out of 5 stars">
+              <div className="text-xl leading-none" style={{ color: '#d5a72f' }} role="img" aria-label="5 out of 5 stars">
                 <span aria-hidden="true">★★★★★</span>
               </div>
 

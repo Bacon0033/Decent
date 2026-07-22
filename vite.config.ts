@@ -48,6 +48,31 @@ function contentFeedProxy(): Plugin {
   };
 }
 
+function cacheStaticAssets(): Plugin {
+  const applyCacheHeaders = (requestUrl: string | undefined, setHeader: (name: string, value: string) => void) => {
+    if (!requestUrl) return;
+    if (/\.(?:avif|webp|png|jpe?g|woff2?|ttf|glb|mp4)(?:\?|$)/i.test(requestUrl)) {
+      setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    }
+  };
+
+  return {
+    name: 'decent-static-cache-headers',
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        applyCacheHeaders(request.url, response.setHeader.bind(response));
+        next();
+      });
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use((request, response, next) => {
+        applyCacheHeaders(request.url, response.setHeader.bind(response));
+        next();
+      });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [figmaAssetFallback(), contentFeedProxy(), react(), tailwindcss()],
+  plugins: [figmaAssetFallback(), contentFeedProxy(), cacheStaticAssets(), react(), tailwindcss()],
 });

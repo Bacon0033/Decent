@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowLeft, CreditCard, Lock, MapPin, User, Mail, Phone, Truck } from 'lucide-react';
 import { motion } from 'motion/react';
-import { ImageWithFallback } from './figma/ImageWithFallback';
+import { SafeImage } from './SafeImage';
 
 interface CartItem {
   id: string;
@@ -418,7 +418,7 @@ export function Checkout({ items, onBack, onOrderComplete }: CheckoutProps) {
                 {items.map((item) => (
                   <div key={item.id} className="flex gap-4">
                     <div className="w-16 h-16 bg-gray-50 rounded-lg overflow-hidden flex-shrink-0">
-                      <ImageWithFallback
+                      <SafeImage
                         src={item.image}
                         alt={item.name}
                         className="w-full h-full object-cover"

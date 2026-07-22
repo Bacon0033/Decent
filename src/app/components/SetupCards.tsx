@@ -48,6 +48,10 @@ export function SetupCards() {
                 <img 
                   src={setup.image}
                   alt={setup.title}
+                  width="1486"
+                  height="960"
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent"></div>

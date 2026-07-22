@@ -75,7 +75,9 @@ export function MachineComparison({ onViewProduct }: MachineComparisonProps) {
               className="group flex flex-col gap-5 rounded-lg border border-border bg-white p-5 transition-[border-color,box-shadow] duration-300 md:hover:border-accent md:hover:shadow-xl sm:gap-6 sm:p-6"
             >
               <div className="space-y-3">
-                <h3 className="text-xl text-primary sm:text-2xl">{machine.name}</h3>
+                <h3 className="text-xl text-primary sm:text-2xl">
+                  {machine.name}
+                </h3>
                 <p className="text-accent">{machine.tagline}</p>
               </div>
 

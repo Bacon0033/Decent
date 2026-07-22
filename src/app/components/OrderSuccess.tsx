@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Check, Package, Truck, MapPin, Calendar } from 'lucide-react';
 import { motion } from 'motion/react';
-import { ImageWithFallback } from './figma/ImageWithFallback';
+import { SafeImage } from './SafeImage';
 import confetti from 'canvas-confetti';
 
 interface CartItem {
@@ -169,7 +169,7 @@ export function OrderSuccess({ orderNumber, items, onContinueShopping }: OrderSu
             {items.map((item) => (
               <div key={item.id} className="flex gap-4 pb-4 border-b border-gray-100 last:border-0 last:pb-0">
                 <div className="w-20 h-20 bg-gray-50 rounded-lg overflow-hidden flex-shrink-0">
-                  <ImageWithFallback
+                  <SafeImage
                     src={item.image}
                     alt={item.name}
                     className="w-full h-full object-cover"

@@ -1,26 +1,17 @@
 import { MapPin } from 'lucide-react';
 
-const ambassadors = [
-  { name: 'Sarah Chen', location: 'San Francisco, CA' },
-  { name: 'Marco Rossi', location: 'Portland, OR' },
-  { name: 'Emma Wilson', location: 'Austin, TX' },
-  { name: 'David Park', location: 'Seattle, WA' },
-  { name: 'Lisa Anderson', location: 'Denver, CO' },
-  { name: 'James Mitchell', location: 'Boston, MA' },
-  { name: 'Sofia Rodriguez', location: 'Miami, FL' },
-  { name: 'Alex Thompson', location: 'Chicago, IL' },
-  { name: 'Maya Patel', location: 'Los Angeles, CA' },
-  { name: 'Tom Henderson', location: 'New York, NY' },
-  { name: 'Nina Martinez', location: 'Phoenix, AZ' },
-  { name: 'Ryan Foster', location: 'Nashville, TN' },
-];
+const ambassadors = Array.from({ length: 12 }, (_, index) => ({
+  id: index + 1,
+  name: 'Placeholder Name',
+  location: 'Placeholder Location',
+}));
 
 function AmbassadorSet({ row }: { row: 'top' | 'bottom' }) {
   return (
     <div className="ambassador-set" aria-hidden={row === 'bottom'}>
       {ambassadors.map((ambassador) => (
         <div
-          key={`${row}-${ambassador.name}`}
+          key={`${row}-${ambassador.id}`}
           className="flex-shrink-0 min-w-48 text-center px-6 py-4 bg-white/40 rounded-lg backdrop-blur-sm hover:bg-white/60 transition-colors cursor-pointer"
         >
           <div className="text-primary whitespace-nowrap">{ambassador.name}</div>

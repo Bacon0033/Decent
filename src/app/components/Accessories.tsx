@@ -83,6 +83,10 @@ function AccessorySet({ duplicate = false }: { duplicate?: boolean }) {
               <img
                 src={accessory.image}
                 alt={duplicate ? '' : accessory.name}
+                width="1486"
+                height="960"
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-cover"
               />
             </div>

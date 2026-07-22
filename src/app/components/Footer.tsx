@@ -56,7 +56,7 @@ export function Footer() {
       <div className="mx-auto max-w-[1400px] px-4 py-12 sm:px-6 sm:py-16">
         <div className="footer-top-grid grid gap-10 border-b border-white/10 pb-10 sm:gap-14 sm:pb-14">
           <div className="max-w-md">
-            <img src="/images/decent/decent-wordmark.png" alt="decent" className="decent-wordmark-light h-auto w-[104px]" />
+            <img src="/images/decent/decent-wordmark.png" alt="decent" width="373" height="135" loading="lazy" decoding="async" className="decent-wordmark-light h-auto w-[104px]" />
             <h3 className="mt-5 text-2xl leading-tight sm:text-3xl">Subscribe to Decent emails.</h3>
             <p className="mt-4 text-sm leading-6 text-white/62">
               Submit your email to receive product news, software updates, brewing ideas, and community highlights.
@@ -79,7 +79,7 @@ export function Footer() {
           <nav className="grid grid-cols-2 gap-x-5 gap-y-9 sm:gap-10 lg:grid-cols-3" aria-label="Footer links">
             {footerGroups.map((group) => (
               <div key={group.title}>
-                <h4 className="text-xs font-semibold uppercase tracking-[0.16em] text-white/42">{group.title}</h4>
+                <h4 className="text-xs font-semibold uppercase tracking-[0.16em] text-white/60">{group.title}</h4>
                 <ul className="mt-5 space-y-3">
                   {group.links.map((link) => (
                     <li key={link.href}>
@@ -102,8 +102,8 @@ export function Footer() {
 
         <div className="flex flex-col gap-7 pt-8 md:flex-row md:items-center md:justify-between">
           <div>
-            <img src="/images/decent/decent-wordmark.png" alt="decent" className="decent-wordmark-light h-auto w-[92px]" />
-            <p className="mt-1 text-xs text-white/40">Built for better control, shared by a curious community.</p>
+            <img src="/images/decent/decent-wordmark.png" alt="decent" width="373" height="135" loading="lazy" decoding="async" className="decent-wordmark-light h-auto w-[92px]" />
+            <p className="mt-1 text-xs text-white/60">Placeholder slogan.</p>
           </div>
 
           <div className="flex items-center gap-2">
@@ -122,7 +122,7 @@ export function Footer() {
             ))}
           </div>
 
-          <p className="text-xs text-white/38">(c) 2026 Decent</p>
+          <p className="text-xs text-white/60">(c) 2026 Decent</p>
         </div>
       </div>
     </footer>

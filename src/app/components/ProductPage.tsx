@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Check, ChevronDown, Minus, Plus, ShoppingCart, Star, X } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, ChevronUp, Minus, Plus, ShoppingCart, Star, X } from 'lucide-react';
 import { ProductModelViewer } from './ProductModelViewer';
+import { productGallery } from '../data/productGallery';
 
 export type DE1Model = 'DE1PRO' | 'DE1XL' | 'DE1XXL';
 export type DE1Finish = 'black' | 'transparent';
@@ -139,42 +140,20 @@ const modelPrices: Record<DE1Model, number> = {
   DE1XXL: 4499,
 };
 
-const countries = ['United States'];
+const countries = [
+  'United States',
+  'Canada',
+  'United Kingdom',
+  'European Union',
+  'Australia',
+  'New Zealand',
+  'Japan',
+  'Singapore',
+  'South Korea',
+  'United Arab Emirates',
+];
 
-const productGallery = [
-  {
-    src: '/images/de1-gallery/de1pro-black-wood.jpg',
-    alt: 'Black DE1 Pro with wood portafilter handles',
-  },
-  {
-    src: '/images/de1-gallery/de1pro-black.jpg',
-    alt: 'Black DE1 Pro with the live extraction screen visible',
-  },
-  {
-    src: '/images/de1-gallery/de1pro-white.webp',
-    alt: 'White DE1 Pro with wood portafilter handles',
-  },
-  {
-    src: '/images/de1-gallery/de1pro-cafe.jpg',
-    alt: 'DE1 Pro installed on a working coffee bar',
-  },
-  {
-    src: '/images/de1-gallery/de1pro-workstation.jpg',
-    alt: 'DE1 Pro in a complete home espresso workstation',
-  },
-  {
-    src: '/images/de1-gallery/de1xl-home.jpg',
-    alt: 'Black DE1 machine on a bright home kitchen island',
-  },
-  {
-    src: '/images/de1-gallery/de1-filter-brew.webp',
-    alt: 'DE1 machine brewing filter coffee into a glass server',
-  },
-  {
-    src: '/images/de1-gallery/de1-transparent.jpg',
-    alt: 'Transparent-sided DE1 machine showing its internal components',
-  },
-] as const;
+const currencies = ['USD', 'CAD', 'GBP', 'EUR', 'AUD', 'NZD', 'JPY', 'SGD', 'KRW', 'AED'];
 
 function shuffleGallery<T>(items: readonly T[]) {
   const shuffled = [...items];
@@ -247,7 +226,7 @@ function ProductDropdown({ ariaLabel, value, options, onValueChange }: ProductDr
       </button>
       {open && (
         <div
-          className="product-select-menu absolute left-0 top-full z-[80] mt-2 w-full rounded-xl bg-white p-1.5 shadow-[0_18px_50px_rgba(0,0,0,0.16)]"
+          className="product-select-menu absolute left-0 top-full z-[80] mt-2 max-h-[min(18rem,50dvh)] w-full overflow-y-auto rounded-xl bg-white p-1.5 shadow-[0_18px_50px_rgba(0,0,0,0.16)]"
           role="listbox"
           aria-label={ariaLabel}
         >
@@ -290,6 +269,7 @@ export function ProductPage({
   const [voltage, setVoltage] = useState<DE1Voltage>('110V');
   const [quantity, setQuantity] = useState(1);
   const [country, setCountry] = useState('United States');
+  const [currency, setCurrency] = useState('USD');
   const [purchaseStep, setPurchaseStep] = useState<'configure' | 'accessories'>('configure');
   const [activeReview, setActiveReview] = useState(0);
   const [galleryImages] = useState(() => shuffleGallery(productGallery));
@@ -297,6 +277,7 @@ export function ProductPage({
   const [galleryAtEnd, setGalleryAtEnd] = useState(false);
   const [selectedGalleryImage, setSelectedGalleryImage] = useState<(typeof productGallery)[number] | null>(null);
   const [galleryLightboxClosing, setGalleryLightboxClosing] = useState(false);
+  const [mobileGalleryOpen, setMobileGalleryOpen] = useState(false);
   const galleryScrollRef = useRef<HTMLDivElement>(null);
   const lightboxCloseTimerRef = useRef<number | null>(null);
   const [showConfirmation, setShowConfirmation] = useState(false);
@@ -331,6 +312,17 @@ export function ProductPage({
   }, [model, voltage]);
 
   useEffect(() => {
+    if (purchaseStep === 'accessories') setMobileGalleryOpen(false);
+  }, [purchaseStep]);
+
+  useEffect(() => {
+    if (!mobileGalleryOpen) return;
+    setVisibleGalleryCount(galleryImages.length);
+    setGalleryAtEnd(false);
+    window.requestAnimationFrame(() => galleryScrollRef.current?.scrollTo({ top: 0 }));
+  }, [galleryImages.length, mobileGalleryOpen]);
+
+  useEffect(() => {
     if (purchaseStep !== 'configure' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const reviewTimer = window.setInterval(() => {
       setActiveReview((current) => (current + 1) % productReviews.length);
@@ -344,19 +336,38 @@ export function ProductPage({
     if (!scrollElement || !gridElement || !hasMoreGalleryImages) return;
 
     const fillAvailableGallerySpace = () => {
-      const images = Array.from(gridElement.querySelectorAll('img'));
+      const images = Array.from(gridElement.querySelectorAll<HTMLImageElement>('img'));
       if (images.some((image) => !image.complete)) return;
-      if (scrollElement.scrollHeight < scrollElement.clientHeight + 64) {
-        setVisibleGalleryCount((current) => Math.min(current + 2, galleryImages.length));
+
+      const media = Array.from(gridElement.querySelectorAll<HTMLElement>('.product-gallery-media'));
+      const columnBottoms = new Map<number, number>();
+      media.forEach((item) => {
+        const rect = item.getBoundingClientRect();
+        const columnKey = Math.round(rect.left);
+        columnBottoms.set(columnKey, Math.max(columnBottoms.get(columnKey) ?? 0, rect.bottom));
+      });
+
+      const viewportRect = scrollElement.getBoundingClientRect();
+      const fadeStart = viewportRect.bottom - Math.min(88, viewportRect.height * 0.22);
+      const bottoms = Array.from(columnBottoms.values());
+      const leavesUnevenFadeGap = bottoms.length > 1 && Math.min(...bottoms) < fadeStart;
+      const leavesUnusedSpace = scrollElement.scrollHeight < scrollElement.clientHeight + 64;
+
+      if (leavesUnusedSpace || leavesUnevenFadeGap) {
+        const autoFillLimit = Math.max(4, galleryImages.length - 2);
+        setVisibleGalleryCount((current) => Math.min(current + 2, autoFillLimit));
       }
     };
 
+    const images = Array.from(gridElement.querySelectorAll<HTMLImageElement>('img'));
+    images.forEach((image) => image.addEventListener('load', fillAvailableGallerySpace));
     const frame = window.requestAnimationFrame(fillAvailableGallerySpace);
     const observer = new ResizeObserver(fillAvailableGallerySpace);
     observer.observe(scrollElement);
     observer.observe(gridElement);
     return () => {
       window.cancelAnimationFrame(frame);
+      images.forEach((image) => image.removeEventListener('load', fillAvailableGallerySpace));
       observer.disconnect();
     };
   }, [galleryImages.length, hasMoreGalleryImages, visibleGalleryCount]);
@@ -402,7 +413,7 @@ export function ProductPage({
       style={{ background: 'linear-gradient(180deg, #ffffff 0%, #f7f7f4 52%, #e7e8e4 100%)' }}
     >
       <div className="product-model-stage absolute inset-x-0 top-0 h-[58dvh] lg:inset-y-0 lg:left-[30rem] lg:h-auto">
-        <ProductModelViewer finish={finish} />
+        <ProductModelViewer finish={finish} mobileLift={model === 'DE1PRO' ? 0.18 : 0.22} />
       </div>
 
       <button
@@ -430,9 +441,21 @@ export function ProductPage({
         )}
       </button>
 
-      <section className="product-config-panel absolute bottom-[max(.5rem,env(safe-area-inset-bottom))] left-2 right-2 z-30 flex max-h-[58dvh] flex-col overflow-hidden rounded-lg bg-white px-4 py-4 shadow-[0_24px_70px_rgba(0,0,0,0.16)] sm:bottom-3 sm:left-3 sm:right-3 sm:max-h-[53dvh] sm:px-5 sm:py-5 lg:bottom-3 lg:left-3 lg:right-auto lg:top-3 lg:max-h-none lg:w-[456px] lg:px-7 lg:py-7">
-        <header className={`product-config-header shrink-0 border-b border-black/10 pb-4 ${purchaseStep === 'accessories' ? 'accessory-reveal' : ''}`}>
-          <h1 className={`${purchaseStep === 'accessories' ? 'text-3xl lg:text-[38px]' : 'text-4xl sm:text-[44px] lg:text-[52px]'} font-semibold leading-none`}>
+      <section className={`product-config-panel absolute bottom-[max(.5rem,env(safe-area-inset-bottom))] left-2 right-2 z-30 flex max-h-[58dvh] flex-col overflow-hidden rounded-lg bg-white px-4 py-4 shadow-[0_24px_70px_rgba(0,0,0,0.16)] sm:bottom-3 sm:left-3 sm:right-3 sm:max-h-[53dvh] sm:px-5 sm:py-5 lg:bottom-3 lg:left-3 lg:right-auto lg:top-3 lg:max-h-none lg:w-[456px] lg:px-7 lg:py-7 ${mobileGalleryOpen ? 'mobile-gallery-open' : ''}`}>
+        {purchaseStep === 'configure' && (
+          <button
+            type="button"
+            onClick={() => setMobileGalleryOpen((open) => !open)}
+            className="product-gallery-toggle absolute left-1/2 top-2 z-[85] grid h-8 w-12 -translate-x-1/2 place-items-center rounded-full border border-black/10 bg-white text-black shadow-[0_8px_24px_rgba(0,0,0,0.12)] sm:hidden"
+            aria-label={mobileGalleryOpen ? 'Close product gallery' : 'Open product gallery and reviews'}
+            aria-expanded={mobileGalleryOpen}
+          >
+            <ChevronUp className={`h-4 w-4 transition-transform duration-300 ${mobileGalleryOpen ? 'rotate-180' : ''}`} />
+          </button>
+        )}
+
+        <header className={`product-config-header shrink-0 border-b border-black/10 pb-4 pt-5 sm:pt-0 ${purchaseStep === 'accessories' ? 'accessory-reveal' : ''}`}>
+          <h1 className={`${purchaseStep === 'accessories' ? 'text-3xl font-semibold lg:text-[38px]' : 'de1-model-title text-4xl sm:text-[44px] lg:text-[52px]'} leading-none`}>
             {purchaseStep === 'accessories' ? 'These pair well with it' : model}
           </h1>
           {purchaseStep === 'accessories' && (
@@ -526,17 +549,26 @@ export function ProductPage({
             </label>
             <label className="block">
               <span className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.14em] text-black/42">Currency</span>
-              <ProductDropdown ariaLabel="Select currency" value="USD" options={['USD']} />
+              <ProductDropdown
+                ariaLabel="Select currency"
+                value={currency}
+                options={currencies}
+                onValueChange={setCurrency}
+              />
             </label>
           </div>
           </div>
 
-          <section className="product-gallery-section mt-3 flex min-h-0 flex-1 flex-col border-t border-black/10 pt-3" aria-labelledby="product-gallery-title">
-            <h2 id="product-gallery-title" className="sr-only">DE1 Pro gallery</h2>
+          <section className="product-gallery-section mt-3 flex min-h-0 flex-1 flex-col pt-2" aria-labelledby="product-gallery-title">
+            <div className="product-gallery-heading mb-3 flex shrink-0 items-center gap-3">
+              <span className="h-px flex-1 bg-black/10" />
+              <h2 id="product-gallery-title" className="text-[9px] font-medium uppercase tracking-[0.2em] text-black/28">Gallery</h2>
+              <span className="h-px flex-1 bg-black/10" />
+            </div>
             <div className="product-gallery-viewport relative min-h-0 flex-1 overflow-hidden">
               <div
                 ref={galleryScrollRef}
-                className={`product-gallery-scroll h-full pr-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${hasMoreGalleryImages ? 'overflow-hidden' : 'overflow-y-auto'}`}
+                className={`product-gallery-scroll h-full pr-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${mobileGalleryOpen || !hasMoreGalleryImages ? 'overflow-y-auto' : 'overflow-hidden'}`}
                 onScroll={(event) => {
                   const element = event.currentTarget;
                   setGalleryAtEnd(element.scrollTop + element.clientHeight >= element.scrollHeight - 2);
@@ -592,7 +624,7 @@ export function ProductPage({
                   </span>
                   <div className="min-w-0">
                     <h3 className="truncate text-xs font-semibold text-[#171514]">{productReviews[activeReview].name}</h3>
-                    <div className="mt-1 flex gap-0.5 text-[#d5a72f]" aria-label="5 out of 5 stars">
+                    <div className="mt-1 flex gap-0.5 text-[#d5a72f]" role="img" aria-label="5 out of 5 stars">
                       {Array.from({ length: 5 }, (_, index) => (
                         <Star key={index} className="h-3 w-3 fill-current" strokeWidth={1.5} aria-hidden="true" />
                       ))}

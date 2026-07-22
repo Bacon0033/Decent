@@ -1,9 +1,17 @@
-import { useEffect, useRef, useState, type WheelEvent as ReactWheelEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type WheelEvent as ReactWheelEvent,
+} from 'react';
 import { X } from 'lucide-react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { de1FeatureShowcaseItems } from '../data/de1FeatureShowcase';
+import { productGallery } from '../data/productGallery';
 
 interface MachineExplorer3DProps {
   onClose?: () => void;
@@ -12,6 +20,9 @@ interface MachineExplorer3DProps {
 }
 
 type LoadState = 'loading' | 'ready' | 'error';
+type ExplorerSourceMode = 1 | 2 | 3 | 4 | 5;
+type SidebarLayoutMode = 1 | 2 | 3 | 5;
+type TimelineWeightProfile = 'cinematic' | 'responsive';
 type InteractionId = 'groupHead' | 'steamwand' | 'portafilter' | 'tablet' | 'tank' | 'dripTray' | 'wholeMachine';
 type RenderQualityTier = 'low' | 'medium' | 'high' | 'ultra';
 
@@ -30,6 +41,30 @@ interface RenderQualityProfile {
   antialias: boolean;
   powerPreference: WebGLPowerPreference;
   targetFrameMs: number;
+}
+
+interface CameraAnimationTrack {
+  interpolation: string;
+  times: number[];
+  values: number[];
+}
+
+interface CameraAnimationData {
+  duration: number;
+  camera: {
+    type: 'perspective';
+    perspective: {
+      aspectRatio?: number;
+      yfov: number;
+      zfar?: number;
+      znear: number;
+    };
+  };
+  tracks: {
+    translation: CameraAnimationTrack;
+    rotation: CameraAnimationTrack;
+  };
+  anchors: Record<string, [number, number, number]>;
 }
 
 interface TooltipConfig {
@@ -53,7 +88,6 @@ interface TooltipHold {
   start: number;
   end: number;
   anchors: string[];
-  autoSteam?: boolean;
 }
 
 interface TourChapter {
@@ -67,7 +101,20 @@ type CompassDestination =
   | { id: string; label: string; kind: 'tour'; frame: number }
   | { id: string; label: string; kind: 'feature'; progress: number };
 
-const MODEL_URL = '/models/espresso_machine_interactive.glb';
+const MODEL_URL = '/models/espresso_machine_interactive_meshopt.glb';
+const CAMERA_ANIMATION_URL = '/models/decent_camera_animation.json';
+const FALLBACK_MODEL_URL = '/models/decent_scroll_animation_working_optimized.glb';
+const ENVIRONMENT_MODEL_URL = '/models/decent_scroll_environment_optimized.glb';
+const COUNTERTOP_MODEL_URL = '/models/decent_scroll_animation_working_optimized.glb';
+const ANNOTATED_VIDEO_URL = '/videos/de1-scroll-annotated-scrub.mp4';
+const ANNOTATED_VIDEO_TOTAL_FRAMES = 510;
+const ANNOTATED_VIDEO_FEATURE_START_FRAME = 350;
+
+function getModelUrl(sourceMode: ExplorerSourceMode) {
+  if (sourceMode === 3) return ENVIRONMENT_MODEL_URL;
+  if (sourceMode === 4) return COUNTERTOP_MODEL_URL;
+  return MODEL_URL;
+}
 
 function createStudioGradient() {
   const canvas = document.createElement('canvas');
@@ -92,18 +139,41 @@ function createStudioGradient() {
 const tooltipFrameCues = [
   { startFrame: 35, endFrame: 50, anchors: ['Group head tooltip'] },
   { startFrame: 85, endFrame: 100, anchors: ['Steamwand tooltip'] },
-  { startFrame: 120, endFrame: 135, anchors: ['Steamwand output tooltip'], autoSteam: true },
+  { startFrame: 120, endFrame: 135, anchors: ['Steamwand output tooltip'] },
   { startFrame: 170, endFrame: 185, anchors: ['Portafilter tooltip'] },
   { startFrame: 220, endFrame: 235, anchors: ['Driptray tooltip'] },
   { startFrame: 270, endFrame: 285, anchors: ['Water tank tooltip'] },
   { startFrame: 325, endFrame: 340, anchors: ['Tablet tooltip'] },
 ] as const;
 
-const HERO_SCROLL_HEIGHT_VH = 2200;
+const HERO_SCROLL_HEIGHT_VH = 2700;
 const ANIMATION_SCROLL_END = 13 / 22;
 const INTRO_SCROLL_FRACTION = ANIMATION_SCROLL_END * 0.08;
-const TRANSITION_SCROLL_WEIGHT = 2;
-const FEATURE_SCROLL_WEIGHT = 6;
+const TRANSITION_SCROLL_WEIGHT = 2.6;
+const TOOLTIP_REVEAL_SCROLL_WEIGHT = 3.2;
+const TOOLTIP_SETTLED_SCROLL_WEIGHT = 13;
+const TOOLTIP_RELEASE_SCROLL_WEIGHT = 4;
+const timelineWeightProfiles: Record<TimelineWeightProfile, {
+  transition: number;
+  reveal: number;
+  settled: number;
+  release: number;
+}> = {
+  cinematic: {
+    transition: TRANSITION_SCROLL_WEIGHT,
+    reveal: TOOLTIP_REVEAL_SCROLL_WEIGHT,
+    settled: TOOLTIP_SETTLED_SCROLL_WEIGHT,
+    release: TOOLTIP_RELEASE_SCROLL_WEIGHT,
+  },
+  responsive: {
+    transition: 3,
+    reveal: 3.5,
+    settled: 6,
+    release: 3.8,
+  },
+};
+const TOOLTIP_REVEAL_FRAMES = 5;
+const TOOLTIP_RELEASE_FRAMES = 3;
 const tourChapters: TourChapter[] = [
   { id: 'machine', label: 'The machine', detail: 'Full form', frame: 0 },
   { id: 'group-head', label: 'Group head', detail: 'Heat & pressure', frame: 36 },
@@ -124,28 +194,40 @@ const featureShowcaseColumns = [
   de1FeatureShowcaseItems.filter((_, index) => index % 2 === 0),
   de1FeatureShowcaseItems.filter((_, index) => index % 2 === 1),
 ];
-let cachedFrameWeightCount = -1;
-let cachedFrameWeights: number[] = [];
-let cachedTotalFrameWeight = 0;
+const frameWeightCache = new Map<string, { weights: number[]; total: number }>();
 
-function mapTimelineProgressToFrame(progress: number, lastFrame: number) {
+function getFrameWeights(lastFrame: number, profile: TimelineWeightProfile) {
+  const cacheKey = `${profile}:${lastFrame}`;
+  const cached = frameWeightCache.get(cacheKey);
+  if (cached) return cached;
+
+  const profileWeights = timelineWeightProfiles[profile];
+  const weights = Array.from({ length: lastFrame }, (_, frame) => {
+    const tooltipCue = tooltipFrameCues.find(
+      (cue) => frame >= cue.startFrame && frame < cue.endFrame,
+    );
+    if (!tooltipCue) return profileWeights.transition;
+    if (frame < tooltipCue.startFrame + TOOLTIP_REVEAL_FRAMES) return profileWeights.reveal;
+    if (frame >= tooltipCue.endFrame - TOOLTIP_RELEASE_FRAMES) return profileWeights.release;
+    return profileWeights.settled;
+  });
+  const result = { weights, total: weights.reduce((total, weight) => total + weight, 0) };
+  frameWeightCache.set(cacheKey, result);
+  return result;
+}
+
+function mapTimelineProgressToFrame(
+  progress: number,
+  lastFrame: number,
+  profile: TimelineWeightProfile = 'cinematic',
+) {
   if (lastFrame <= 0) return 0;
 
-  if (cachedFrameWeightCount !== lastFrame) {
-    cachedFrameWeightCount = lastFrame;
-    cachedFrameWeights = Array.from({ length: lastFrame }, (_, frame) => {
-      const isFeatureHold = tooltipFrameCues.some(
-        (cue) => frame >= cue.startFrame && frame < cue.endFrame,
-      );
-      return isFeatureHold ? FEATURE_SCROLL_WEIGHT : TRANSITION_SCROLL_WEIGHT;
-    });
-    cachedTotalFrameWeight = cachedFrameWeights.reduce((total, weight) => total + weight, 0);
-  }
+  const { weights, total } = getFrameWeights(lastFrame, profile);
+  let remainingWeight = clamp(progress, 0, 1) * total;
 
-  let remainingWeight = clamp(progress, 0, 1) * cachedTotalFrameWeight;
-
-  for (let frame = 0; frame < cachedFrameWeights.length; frame += 1) {
-    const weight = cachedFrameWeights[frame];
+  for (let frame = 0; frame < weights.length; frame += 1) {
+    const weight = weights[frame];
     if (remainingWeight <= weight) return frame + remainingWeight / weight;
     remainingWeight -= weight;
   }
@@ -153,19 +235,45 @@ function mapTimelineProgressToFrame(progress: number, lastFrame: number) {
   return lastFrame;
 }
 
-function mapFrameToTimelineProgress(frame: number, lastFrame: number) {
-  mapTimelineProgressToFrame(0, lastFrame);
-  if (!cachedTotalFrameWeight) return 0;
+function mapFrameToTimelineProgress(
+  frame: number,
+  lastFrame: number,
+  profile: TimelineWeightProfile = 'cinematic',
+) {
+  const { weights, total } = getFrameWeights(lastFrame, profile);
+  if (!total) return 0;
 
   const clampedFrame = clamp(frame, 0, lastFrame);
   const wholeFrames = Math.floor(clampedFrame);
   const partialFrame = clampedFrame - wholeFrames;
   let elapsedWeight = 0;
   for (let index = 0; index < wholeFrames; index += 1) {
-    elapsedWeight += cachedFrameWeights[index] ?? 0;
+    elapsedWeight += weights[index] ?? 0;
   }
-  elapsedWeight += (cachedFrameWeights[wholeFrames] ?? 0) * partialFrame;
-  return elapsedWeight / cachedTotalFrameWeight;
+  elapsedWeight += (weights[wholeFrames] ?? 0) * partialFrame;
+  return elapsedWeight / total;
+}
+
+function mapHeroProgressToVideoFrame(rawProgress: number) {
+  if (rawProgress <= ANIMATION_SCROLL_END) {
+    const tourProgress = clamp(
+      (rawProgress - INTRO_SCROLL_FRACTION) / (ANIMATION_SCROLL_END - INTRO_SCROLL_FRACTION),
+      0,
+      1,
+    );
+    return mapTimelineProgressToFrame(tourProgress, ANNOTATED_VIDEO_FEATURE_START_FRAME);
+  }
+
+  const featureProgress = clamp(
+    (rawProgress - ANIMATION_SCROLL_END) / (1 - ANIMATION_SCROLL_END),
+    0,
+    1,
+  );
+  return THREE.MathUtils.lerp(
+    ANNOTATED_VIDEO_FEATURE_START_FRAME,
+    ANNOTATED_VIDEO_TOTAL_FRAMES,
+    featureProgress,
+  );
 }
 
 function getTooltipConnectorPath(tooltip: ProjectedTooltip) {
@@ -190,6 +298,44 @@ function findAnimationTrack(
   );
 }
 
+function animationClipTargetsScene(clip: THREE.AnimationClip, root: THREE.Object3D) {
+  return clip.tracks.some((track) => {
+    const propertySeparator = track.name.lastIndexOf('.');
+    if (propertySeparator <= 0) return false;
+    const targetName = track.name.slice(0, propertySeparator);
+    return Boolean(
+      root.getObjectByName(targetName) ||
+      root.getObjectByName(targetName.replaceAll('_', ' ')),
+    );
+  });
+}
+
+function createCameraDriver(data: CameraAnimationData, aspect: number) {
+  const perspective = data.camera.perspective;
+  const camera = new THREE.PerspectiveCamera(
+    THREE.MathUtils.radToDeg(perspective.yfov),
+    aspect,
+    perspective.znear,
+    perspective.zfar ?? 1000,
+  );
+  camera.name = 'Camera';
+
+  const clip = new THREE.AnimationClip('CameraAction', data.duration, [
+    new THREE.VectorKeyframeTrack(
+      'Camera.position',
+      data.tracks.translation.times,
+      data.tracks.translation.values,
+    ),
+    new THREE.QuaternionKeyframeTrack(
+      'Camera.quaternion',
+      data.tracks.rotation.times,
+      data.tracks.rotation.values,
+    ),
+  ]);
+
+  return { camera, clip };
+}
+
 function buildTooltipHolds(animations: THREE.AnimationClip[]): TooltipHold[] {
   const positionTrack = findAnimationTrack(animations, 'CameraAction', 'Camera', 'position');
   if (!positionTrack?.times.length) return [];
@@ -199,7 +345,6 @@ function buildTooltipHolds(animations: THREE.AnimationClip[]): TooltipHold[] {
     start: Number(positionTrack.times[Math.min(cue.startFrame, lastFrame)]),
     end: Number(positionTrack.times[Math.min(cue.endFrame, lastFrame)]),
     anchors: [...cue.anchors],
-    autoSteam: 'autoSteam' in cue ? cue.autoSteam : false,
   }));
 }
 
@@ -263,6 +408,22 @@ function getRenderQualityProfile(width: number, height: number): RenderQualityPr
     antialias: true,
     powerPreference: 'high-performance',
     targetFrameMs: 18,
+  };
+}
+
+function getSourceRenderQualityProfile(
+  width: number,
+  height: number,
+  sourceMode: ExplorerSourceMode,
+): RenderQualityProfile {
+  const profile = getRenderQualityProfile(width, height);
+  if (sourceMode !== 3) return profile;
+
+  return {
+    ...profile,
+    pixelRatio: Math.min(profile.pixelRatio, 1.35),
+    maxPixelRatio: Math.min(profile.maxPixelRatio, 1.5),
+    targetFrameMs: Math.max(profile.targetFrameMs, 18),
   };
 }
 
@@ -348,7 +509,17 @@ function blenderNameFallback(name: string) {
 }
 
 function getObjectByBlenderName(scene: THREE.Object3D, name: string) {
-  return scene.getObjectByName(name) ?? scene.getObjectByName(blenderNameFallback(name));
+  const fallbackName = blenderNameFallback(name);
+  const directMatch = scene.getObjectByName(name) ?? scene.getObjectByName(fallbackName);
+  if (directMatch) return directMatch;
+
+  let suffixedMatch: THREE.Object3D | undefined;
+  scene.traverse((object) => {
+    if (suffixedMatch) return;
+    const baseName = object.name.replace(/\.\d{3}$/, '');
+    if (baseName === name || baseName === fallbackName) suffixedMatch = object;
+  });
+  return suffixedMatch;
 }
 
 function objectWorldPosition(object: THREE.Object3D, target = new THREE.Vector3()) {
@@ -367,26 +538,6 @@ function projectToScreen(
     y: (-projected.y * 0.5 + 0.5) * height,
     visible: projected.z > -1 && projected.z < 1,
   };
-}
-
-function createSteamTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 128;
-  const context = canvas.getContext('2d');
-  if (!context) return new THREE.Texture();
-
-  const gradient = context.createRadialGradient(64, 64, 8, 64, 64, 64);
-  gradient.addColorStop(0, 'rgba(255,255,255,0.65)');
-  gradient.addColorStop(0.4, 'rgba(255,255,255,0.28)');
-  gradient.addColorStop(1, 'rgba(255,255,255,0)');
-  context.fillStyle = gradient;
-  context.fillRect(0, 0, 128, 128);
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.needsUpdate = true;
-  return texture;
 }
 
 function createLedSweepMaterial() {
@@ -509,13 +660,15 @@ function fallbackColorForMesh(mesh: THREE.Mesh, material: THREE.Material) {
     ? material.color.clone()
     : new THREE.Color('#d8d2c8');
   const materialName = material.name.toLowerCase();
+  const materialBaseName = materialName.replace(/\.\d{3}$/, '');
+  const meshBaseName = mesh.name.replace(/\.\d{3}$/, '');
   const hexColor = color.getHexString();
-  const isPlaceholder = materialName === 'mat_0' || materialName === 'mat_14' || hexColor === '00ff00' || hexColor === 'ff00ff';
+  const isPlaceholder = materialBaseName === 'mat_0' || materialBaseName === 'mat_14' || hexColor === '00ff00' || hexColor === 'ff00ff';
   const isDark = color.r < 0.18 && color.g < 0.18 && color.b < 0.18;
   const isLight = color.r > 0.72 && color.g > 0.72 && color.b > 0.68;
   const isMainCover = meshPath.includes('73527 de1 main cover') || meshPath.includes('13059 assy de1 main cover');
   const isFrontFace = meshPath.includes('73576 front face plate');
-  const isFrontFaceDetail = isFrontFace && (isDark || mesh.name.endsWith('_2'));
+  const isFrontFaceDetail = isFrontFace && (isDark || meshBaseName.endsWith('_2'));
   const isGroupHeadCover = meshPath.includes('73556 de1 group head external cover');
   const isDripTrayCover = meshPath.includes('73529 de1 drip tray cover');
   const isDripTrayBase = meshPath.includes('73743 de1 drip tray');
@@ -525,7 +678,7 @@ function fallbackColorForMesh(mesh: THREE.Mesh, material: THREE.Material) {
   const isSteamWand = meshPath.includes('steam wand');
   const isPortafilter = meshPath.includes('13042 bottomless portafilter');
   const isTablet = meshPath.includes('tablet') || meshPath.includes('android');
-  const isTabletScreen = isTablet && materialName === 'mat_17';
+  const isTabletScreen = isTablet && materialBaseName === 'mat_17';
   const isRubber = /rubber|gasket|grommet|sleeve|feet|foot|handle/.test(meshPath);
   const isMetal =
     /steam wand|portafilter|drip tray cover|screw|rivet|nut|washer|bolt|stud|fitting|barb|shower|bayonet|tube|spring/.test(
@@ -534,10 +687,10 @@ function fallbackColorForMesh(mesh: THREE.Mesh, material: THREE.Material) {
 
   if (isTabletScreen) return new THREE.Color('#050505');
   if (isTablet) return new THREE.Color('#62615f');
-  if (isMainCover) return new THREE.Color('#63615e');
+  if (isMainCover) return new THREE.Color('#343331');
   if (isFrontFaceDetail) return new THREE.Color('#111315');
   if (isFrontFace) return new THREE.Color('#b7bdc0');
-  if (isGroupHeadCover) return new THREE.Color('#e8eae7');
+  if (isGroupHeadCover) return new THREE.Color('#343331');
   if (isDripTrayCover) return new THREE.Color('#c4c9cb');
   if (isDripTrayBase) return new THREE.Color('#444b4f');
   if (isLegBase) return new THREE.Color('#65635f');
@@ -566,7 +719,23 @@ function applyFallbackMatcap(mesh: THREE.Mesh, matcap: THREE.Texture) {
   mesh.material = Array.isArray(mesh.material) ? fallbackMaterials : fallbackMaterials[0];
 }
 
-function prepareImportedMesh(mesh: THREE.Mesh) {
+function isMatteEnvironmentMesh(mesh: THREE.Mesh, sourceMode: ExplorerSourceMode) {
+  let current: THREE.Object3D | null = mesh;
+  while (current) {
+    const normalizedName = current.name.toLowerCase().trim();
+    if (
+      sourceMode === 3 &&
+      (normalizedName === 'circle' || normalizedName === 'minimal modern side table')
+    ) {
+      return true;
+    }
+    if (sourceMode === 4 && normalizedName === 'kitchen modern') return true;
+    current = current.parent;
+  }
+  return false;
+}
+
+function prepareImportedMesh(mesh: THREE.Mesh, makeMatte = false) {
   const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
   const pathNames: string[] = [];
   let current: THREE.Object3D | null = mesh;
@@ -577,7 +746,7 @@ function prepareImportedMesh(mesh: THREE.Mesh) {
   const meshPath = pathNames.join(' ').toLowerCase().replaceAll('_', ' ');
   const isTablet = meshPath.includes('60017 tablet k811');
   const preparedMaterials = materials.map((sourceMaterial) => {
-    const material = isTablet ? sourceMaterial.clone() : sourceMaterial;
+    const material = isTablet || makeMatte ? sourceMaterial.clone() : sourceMaterial;
     if (material instanceof THREE.MeshStandardMaterial || material instanceof THREE.MeshPhysicalMaterial) {
       if (isTablet && material.name === 'mat_17') {
         material.color.set('#050607');
@@ -586,8 +755,19 @@ function prepareImportedMesh(mesh: THREE.Mesh) {
         material.metalness = 0;
         material.roughness = 0.32;
       }
+      if (makeMatte) {
+        material.metalness = 0;
+        material.roughness = 1;
+        material.envMapIntensity = 0.02;
+        if (material instanceof THREE.MeshPhysicalMaterial) {
+          material.clearcoat = 0;
+          material.clearcoatRoughness = 1;
+          material.sheen = 0;
+          material.specularIntensity = 0.08;
+        }
+      }
       material.flatShading = false;
-      material.envMapIntensity = 0.8;
+      if (!makeMatte) material.envMapIntensity = 0.8;
       material.needsUpdate = true;
     }
     return material;
@@ -595,13 +775,41 @@ function prepareImportedMesh(mesh: THREE.Mesh) {
   mesh.material = Array.isArray(mesh.material) ? preparedMaterials : preparedMaterials[0];
 }
 
+function isMachineMesh(mesh: THREE.Mesh) {
+  let current: THREE.Object3D | null = mesh;
+  while (current) {
+    const normalizedName = current.name.toLowerCase().replaceAll('_', ' ');
+    if (normalizedName.startsWith('10000 assy de1 - shell')) return true;
+    current = current.parent;
+  }
+  return false;
+}
+
+function findMachineRoot(root: THREE.Object3D) {
+  let machineRoot: THREE.Object3D | null = null;
+  root.traverse((object) => {
+    if (machineRoot) return;
+    const normalizedName = object.name.toLowerCase().replaceAll('_', ' ');
+    if (normalizedName.startsWith('10000 assy de1 - shell')) machineRoot = object;
+  });
+  return machineRoot;
+}
+
 export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay' }: MachineExplorer3DProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const videoStageRef = useRef<HTMLDivElement | null>(null);
   const loaderAreaRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const introPanelRef = useRef<HTMLDivElement | null>(null);
+  const mobileHeroCopyRef = useRef<HTMLDivElement | null>(null);
+  const sidebarGalleryScrollRef = useRef<HTMLDivElement | null>(null);
+  const sidebarGalleryCloseTimerRef = useRef<number | null>(null);
+  const immersiveTitleRef = useRef<HTMLDivElement | null>(null);
   const compassRef = useRef<HTMLDivElement | null>(null);
+  const animationScrollThumbRef = useRef<HTMLButtonElement | null>(null);
   const featureOverlayRef = useRef<HTMLDivElement | null>(null);
+  const featureColumnsTrackRef = useRef<HTMLDivElement | null>(null);
   const featureLeftColumnRef = useRef<HTMLDivElement | null>(null);
   const featureRightColumnRef = useRef<HTMLDivElement | null>(null);
   const featureManyMoreRef = useRef<HTMLDivElement | null>(null);
@@ -619,7 +827,10 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
   const animationDurationRef = useRef(0);
   const animationLastFrameRef = useRef(390);
   const smoothedAnimationTimeRef = useRef(0);
+  const smoothedVideoFrameRef = useRef(0);
+  const lastVideoFrameRef = useRef(-1);
   const smoothedIntroProgressRef = useRef(0);
+  const sidebarLayoutModeRef = useRef<SidebarLayoutMode>(1);
   const tooltipHoldsRef = useRef<TooltipHold[]>([]);
   const activeTooltipAnchorsRef = useRef<Set<string>>(new Set());
   const activeTooltipKeyRef = useRef('');
@@ -635,29 +846,85 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
   const ledOriginalMaterialRef = useRef<THREE.Material | THREE.Material[] | null>(null);
   const ledSweepMaterialRef = useRef<THREE.ShaderMaterial | null>(null);
   const ledLightRef = useRef<THREE.PointLight | null>(null);
-  const steamEmitterRef = useRef<THREE.Object3D | null>(null);
-  const steamGroupRef = useRef<THREE.Group | null>(null);
-  const steamParticlesRef = useRef<Array<{ sprite: THREE.Sprite; velocity: THREE.Vector3; life: number; seed: number }>>([]);
-  const steamEnvelopeRef = useRef(0);
   const [loadState, setLoadState] = useState<LoadState>('loading');
   const [loaderPhase, setLoaderPhase] = useState<'visible' | 'exiting' | 'hidden'>('visible');
   const loaderStartedAtRef = useRef(Date.now());
   const [tooltips, setTooltips] = useState<ProjectedTooltip[]>([]);
-  const [steamOn, setSteamOn] = useState(false);
+  const [visualizationMode, setVisualizationMode] = useState<ExplorerSourceMode>(1);
+  const [sidebarLayoutMode, setSidebarLayoutMode] = useState<SidebarLayoutMode>(1);
+  const [sidebarGalleryVisibleCount, setSidebarGalleryVisibleCount] = useState(6);
+  const [sidebarGalleryAtEnd, setSidebarGalleryAtEnd] = useState(false);
+  const [selectedSidebarGalleryImage, setSelectedSidebarGalleryImage] = useState<(typeof productGallery)[number] | null>(null);
+  const [sidebarGalleryLightboxClosing, setSidebarGalleryLightboxClosing] = useState(false);
 
-  const showTooltips = true;
+  const showTooltips = visualizationMode !== 2;
 
   const ledOnRef = useRef(true);
-  const steamOnRef = useRef(steamOn);
-  const steamCueActiveRef = useRef(false);
   const activeChapterRef = useRef('machine');
   const [activeChapterId, setActiveChapterId] = useState('machine');
   const [compassPosition, setCompassPosition] = useState(0);
   const [compassLayout, setCompassLayout] = useState({ radius: 2, step: 48, height: 260 });
+  const [introSidebarCleared, setIntroSidebarCleared] = useState(false);
+  const introSidebarClearedRef = useRef(false);
+  const [isPhoneLayout, setIsPhoneLayout] = useState(false);
+  const isPhoneLayoutRef = useRef(false);
 
   useEffect(() => {
-    steamOnRef.current = steamOn;
-  }, [steamOn]);
+    sidebarLayoutModeRef.current = sidebarLayoutMode;
+  }, [sidebarLayoutMode]);
+
+  const closeSidebarGalleryLightbox = () => {
+    if (!selectedSidebarGalleryImage || sidebarGalleryLightboxClosing) return;
+    setSidebarGalleryLightboxClosing(true);
+    if (sidebarGalleryCloseTimerRef.current !== null) {
+      window.clearTimeout(sidebarGalleryCloseTimerRef.current);
+    }
+    sidebarGalleryCloseTimerRef.current = window.setTimeout(() => {
+      setSelectedSidebarGalleryImage(null);
+      setSidebarGalleryLightboxClosing(false);
+      sidebarGalleryCloseTimerRef.current = null;
+    }, 300);
+  };
+
+  useEffect(() => {
+    if (!selectedSidebarGalleryImage) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeSidebarGalleryLightbox();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedSidebarGalleryImage, sidebarGalleryLightboxClosing]);
+
+  useEffect(() => () => {
+    if (sidebarGalleryCloseTimerRef.current !== null) {
+      window.clearTimeout(sidebarGalleryCloseTimerRef.current);
+    }
+  }, []);
+
+  const selectVisualizationMode = (nextMode: ExplorerSourceMode) => {
+    if (nextMode === 5) {
+      setSidebarLayoutMode(5);
+    } else if (sidebarLayoutModeRef.current === 5) {
+      setSidebarLayoutMode(1);
+    }
+    if (nextMode === visualizationMode) return;
+    loaderStartedAtRef.current = Date.now();
+    setLoaderPhase('visible');
+    setLoadState('loading');
+    setTooltips([]);
+    activeTooltipKeyRef.current = '';
+    activeTooltipAnchorsRef.current = new Set();
+    setVisualizationMode(nextMode);
+  };
+
+  const selectSidebarLayoutMode = (nextMode: SidebarLayoutMode) => {
+    setSidebarLayoutMode(nextMode);
+    if (nextMode === 5) {
+      selectVisualizationMode(5);
+    } else if (visualizationMode === 5) {
+      selectVisualizationMode(1);
+    }
+  };
 
   useEffect(() => {
     if (loadState !== 'ready') return;
@@ -677,6 +944,8 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
   useEffect(() => {
     const updateCompassLayout = () => {
       const isPhone = window.innerWidth < 640;
+      isPhoneLayoutRef.current = isPhone;
+      setIsPhoneLayout(isPhone);
       const step = isPhone ? clamp(window.innerHeight * 0.052, 40, 46) : clamp(window.innerHeight * 0.055, 44, 64);
       const responsiveRadius = isPhone
         ? 2
@@ -739,7 +1008,14 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
     if (destination.kind === 'tour') {
       const hero = scrollRef.current;
       if (!hero) return window.scrollY;
-      const timelineProgress = mapFrameToTimelineProgress(destination.frame, animationLastFrameRef.current);
+      const timelineEndFrame = visualizationMode === 2
+        ? ANNOTATED_VIDEO_FEATURE_START_FRAME
+        : animationLastFrameRef.current;
+      const timelineProgress = mapFrameToTimelineProgress(
+        destination.frame,
+        timelineEndFrame,
+        visualizationMode === 3 ? 'responsive' : 'cinematic',
+      );
       const rawProgress = destination.frame === 0
         ? 0
         : INTRO_SCROLL_FRACTION + timelineProgress * (ANIMATION_SCROLL_END - INTRO_SCROLL_FRACTION);
@@ -814,19 +1090,87 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
     }
 
     const startY = window.innerHeight * 0.58;
-    const leftColumn = featureLeftColumnRef.current;
-    const rightColumn = featureRightColumnRef.current;
-    const sharedTravel = Math.max(leftColumn?.scrollHeight ?? 0, rightColumn?.scrollHeight ?? 0)
+    const columnsTrack = featureColumnsTrackRef.current;
+    const sharedTravel = Math.max(
+      featureLeftColumnRef.current?.scrollHeight ?? 0,
+      featureRightColumnRef.current?.scrollHeight ?? 0,
+    )
       + window.innerHeight * 0.28;
     const columnY = startY - featureProgress * sharedTravel;
-    if (leftColumn) leftColumn.style.transform = `translate3d(0, ${columnY}px, 0)`;
-    if (rightColumn) rightColumn.style.transform = `translate3d(0, ${columnY}px, 0)`;
+    if (columnsTrack) columnsTrack.style.transform = `translate3d(0, ${columnY}px, 0)`;
 
     if (featureManyMoreRef.current) {
       const manyMoreReveal = THREE.MathUtils.smoothstep(featureProgress, 0, 0.028);
       featureManyMoreRef.current.style.opacity = String(manyMoreReveal);
       featureManyMoreRef.current.style.visibility = manyMoreReveal > 0.01 ? 'visible' : 'hidden';
       featureManyMoreRef.current.style.transform = `translate3d(-50%, ${(1 - manyMoreReveal) * -14}px, 0) scale(${0.96 + manyMoreReveal * 0.04})`;
+    }
+  };
+
+  const syncAnimationScrollbar = (rawProgress: number) => {
+    const thumb = animationScrollThumbRef.current;
+    if (!thumb || mode !== 'hero') return;
+
+    const animationProgress = clamp(rawProgress, 0, 1);
+    const headerHeight = Number.parseFloat(
+      document.documentElement.style.getPropertyValue('--site-header-height'),
+    ) || 0;
+    const thumbHeight = thumb.offsetHeight || 56;
+    const topInset = headerHeight + 12;
+    const travel = Math.max(window.innerHeight - topInset - thumbHeight - 12, 0);
+    const isVisible = rawProgress < 0.9995;
+
+    thumb.style.opacity = isVisible ? '1' : '0';
+    thumb.style.pointerEvents = isVisible ? 'auto' : 'none';
+    thumb.style.transform = `translate3d(0, ${topInset + animationProgress * travel}px, 0)`;
+  };
+
+  const stopProgrammaticHeroScroll = () => {
+    if (featureScrollFrameRef.current !== null) {
+      window.cancelAnimationFrame(featureScrollFrameRef.current);
+      featureScrollFrameRef.current = null;
+    }
+    featureScrollTargetRef.current = null;
+    featureScrollDirectionRef.current = 0;
+
+    if (chapterScrollFrameRef.current !== null) {
+      window.cancelAnimationFrame(chapterScrollFrameRef.current);
+      chapterScrollFrameRef.current = null;
+    }
+  };
+
+  const seekAnimationFromPointer = (clientY: number) => {
+    const hero = scrollRef.current;
+    const thumb = animationScrollThumbRef.current;
+    if (!hero || !thumb) return;
+
+    const headerHeight = Number.parseFloat(
+      document.documentElement.style.getPropertyValue('--site-header-height'),
+    ) || 0;
+    const thumbHeight = thumb.offsetHeight || 56;
+    const topInset = headerHeight + 12;
+    const travel = Math.max(window.innerHeight - topInset - thumbHeight - 12, 1);
+    const animationProgress = clamp((clientY - topInset - thumbHeight / 2) / travel, 0, 1);
+    const heroScrollDistance = Math.max(hero.offsetHeight - window.innerHeight, 1);
+    window.scrollTo(0, hero.offsetTop + animationProgress * heroScrollDistance);
+  };
+
+  const handleAnimationThumbPointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    stopProgrammaticHeroScroll();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    seekAnimationFromPointer(event.clientY);
+  };
+
+  const handleAnimationThumbPointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    stopProgrammaticHeroScroll();
+    seekAnimationFromPointer(event.clientY);
+  };
+
+  const handleAnimationThumbPointerUp = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
     }
   };
 
@@ -887,6 +1231,7 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
           if (compassStopsRef.current.length === 0) measureCompassStops();
           syncCompassToScroll(window.scrollY);
           syncFeatureShowcase(progress);
+          syncAnimationScrollbar(progress);
         }
       });
     };
@@ -972,7 +1317,13 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
       }
       const distanceToFeatureEnd = Math.max(featureEndY - window.scrollY, 0);
       const handoffBlend = clamp(distanceToFeatureEnd / Math.max(window.innerHeight, 1), 0, 1);
-      const multiplier = event.deltaY > 0 ? THREE.MathUtils.lerp(1, 2.1, handoffBlend) : 3;
+      const multiplier = visualizationMode === 3
+        ? event.deltaY > 0
+          ? THREE.MathUtils.lerp(0.95, 1.7, handoffBlend)
+          : 2.6
+        : event.deltaY > 0
+          ? THREE.MathUtils.lerp(0.65, 1.35, handoffBlend)
+          : 2.35;
       const currentTarget = featureScrollTargetRef.current ?? window.scrollY;
       featureScrollTargetRef.current = clamp(
         currentTarget + event.deltaY * multiplier,
@@ -994,11 +1345,14 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
         featureScrollFrameRef.current = null;
       }
     };
-  }, [mode]);
+  }, [mode, visualizationMode]);
 
   useEffect(() => {
+    if (visualizationMode === 2) return;
     const mount = mountRef.current;
     if (!mount) return;
+
+    const activeModelUrl = getModelUrl(visualizationMode);
 
     const scene = new THREE.Scene();
     const backgroundTexture = createStudioGradient();
@@ -1012,7 +1366,11 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
     let animationCamera: THREE.Camera = fallbackCamera;
     cameraRef.current = fallbackCamera;
 
-    let renderQuality = getRenderQualityProfile(mount.clientWidth, mount.clientHeight);
+    let renderQuality = getSourceRenderQualityProfile(
+      mount.clientWidth,
+      mount.clientHeight,
+      visualizationMode,
+    );
     const renderer = new THREE.WebGLRenderer({
       antialias: renderQuality.antialias,
       alpha: false,
@@ -1024,7 +1382,7 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
     renderer.toneMapping = THREE.NeutralToneMapping;
     renderer.toneMappingExposure = 1.08;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     mount.appendChild(renderer.domElement);
     mount.style.opacity = '0';
     mount.style.transition = 'opacity 220ms ease-out';
@@ -1051,9 +1409,14 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
     fallbackLighting.add(rim);
 
     const loader = new GLTFLoader();
+    MeshoptDecoder.useWorkers(Math.min(4, Math.max(2, Math.floor((navigator.hardwareConcurrency || 4) / 2))));
+    loader.setMeshoptDecoder(MeshoptDecoder);
     const mouse = new THREE.Vector2();
     let frame = 0;
     let mixer: THREE.AnimationMixer | null = null;
+    let cameraMixer: THREE.AnimationMixer | null = null;
+    let cameraDriverClip: THREE.AnimationClip | null = null;
+    let cameraDriverData: CameraAnimationData | null = null;
     let lastOverlayUpdate = 0;
     let lastFrameTime = performance.now();
     let disposed = false;
@@ -1086,6 +1449,8 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
     let featureEntryFov = 42;
     let featureOrbitStartedAt = 0;
     let hasFallbackCameraOffset = false;
+    let mobileFocusShiftX = 0;
+    let mobileFocusShiftY = 0;
 
     const setRendererPixelRatio = (pixelRatio: number) => {
       renderQuality = {
@@ -1199,68 +1564,6 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
       clickableMeshesRef.current = meshes;
     };
 
-    const makeSteam = (emitter: THREE.Object3D) => {
-      const texture = createSteamTexture();
-      const group = new THREE.Group();
-      scene.add(group);
-      steamGroupRef.current = group;
-      steamParticlesRef.current = Array.from({ length: 58 }, (_, index) => {
-        const material = new THREE.SpriteMaterial({
-          map: texture,
-          transparent: true,
-          opacity: 0,
-          depthWrite: false,
-          color: 0xffffff,
-        });
-        const sprite = new THREE.Sprite(material);
-        const life = Math.random();
-        sprite.position.set((Math.random() - 0.5) * 0.045, -life * 0.55, (Math.random() - 0.5) * 0.045);
-        sprite.scale.setScalar(0.05 + Math.random() * 0.055);
-        group.add(sprite);
-        return {
-          sprite,
-          velocity: new THREE.Vector3((Math.random() - 0.5) * 0.05, -0.52 - Math.random() * 0.34, (Math.random() - 0.5) * 0.05),
-          life,
-          seed: index * 0.37,
-        };
-      });
-
-      objectWorldPosition(emitter, group.position);
-    };
-
-    const updateSteam = (delta: number) => {
-      const group = steamGroupRef.current;
-      const emitter = steamEmitterRef.current;
-      if (!group || !emitter) return;
-
-      objectWorldPosition(emitter, group.position);
-      const envelopeDirection = steamOnRef.current ? 1 / 0.65 : -1 / 0.82;
-      steamEnvelopeRef.current = clamp(steamEnvelopeRef.current + delta * envelopeDirection, 0, 1);
-      const steamStrength = THREE.MathUtils.smoothstep(steamEnvelopeRef.current, 0, 1);
-      group.visible = steamStrength > 0.002;
-
-      steamParticlesRef.current.forEach((particle) => {
-        const material = particle.sprite.material as THREE.SpriteMaterial;
-        if (steamStrength <= 0.002) {
-          material.opacity = 0;
-          return;
-        }
-
-        particle.life += delta * (0.58 + (particle.seed % 1) * 0.12) * (0.4 + steamStrength * 0.6);
-        if (particle.life > 1) {
-          particle.life = 0;
-          particle.sprite.position.set((Math.random() - 0.5) * 0.045, 0, (Math.random() - 0.5) * 0.045);
-          particle.velocity.set((Math.random() - 0.5) * 0.05, -0.52 - Math.random() * 0.34, (Math.random() - 0.5) * 0.05);
-          particle.sprite.scale.setScalar(0.05 + Math.random() * 0.055);
-        }
-
-        particle.sprite.position.addScaledVector(particle.velocity, delta);
-        particle.sprite.position.x += Math.sin(performance.now() * 0.0025 + particle.seed) * delta * 0.022;
-        particle.sprite.scale.multiplyScalar(1 + delta * 0.18);
-        material.opacity = Math.sin(particle.life * Math.PI) * 0.58 * steamStrength;
-      });
-    };
-
     const metricLightColor = new THREE.Color('#41bfa8');
     const finishedLightColor = new THREE.Color('#ef4444');
     const updateLed = (progress: number, profileProgress: number, finishProgress: number) => {
@@ -1280,7 +1583,7 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
             const finishColorMix = THREE.MathUtils.smoothstep(finishProgress, 0.45, 1);
             ledLightRef.current.color.copy(metricLightColor).lerp(finishedLightColor, finishColorMix);
           }
-          ledLightRef.current.intensity = 0.45;
+          ledLightRef.current.intensity = visualizationMode === 3 || visualizationMode === 4 ? 0 : 0.45;
         }
       }
     };
@@ -1380,7 +1683,11 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
         }
       });
 
-      const nextQuality = getRenderQualityProfile(mount.clientWidth, mount.clientHeight);
+      const nextQuality = getSourceRenderQualityProfile(
+        mount.clientWidth,
+        mount.clientHeight,
+        visualizationMode,
+      );
       renderQuality = {
         ...nextQuality,
         pixelRatio: Math.min(renderQuality.pixelRatio, nextQuality.maxPixelRatio),
@@ -1393,16 +1700,23 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
     renderer.domElement.addEventListener('pointermove', handlePointerMove);
     renderer.domElement.addEventListener('pointerdown', handlePointerDown);
 
-    loader.load(
-      MODEL_URL,
-      (gltf) => {
+    const handleModelLoaded = (gltf: GLTF) => {
         if (disposed) return;
 
         const root = gltf.scene;
         sceneRootRef.current = root;
         scene.add(root);
+        if (cameraDriverData) {
+          Object.entries(cameraDriverData.anchors).forEach(([name, position]) => {
+            if (getObjectByBlenderName(root, name)) return;
+            const anchor = new THREE.Object3D();
+            anchor.name = name;
+            anchor.position.fromArray(position);
+            root.add(anchor);
+          });
+        }
 
-        const modelBounds = new THREE.Box3().setFromObject(root);
+        const modelBounds = new THREE.Box3().setFromObject(findMachineRoot(root) ?? root);
         const modelDimensions = new THREE.Vector3();
         modelBounds.getCenter(modelCenter);
         modelBounds.getSize(modelDimensions);
@@ -1416,7 +1730,7 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
         cameraDriverRef.current = cameraDriver ?? null;
         lookTargetRef.current = lookTarget ?? null;
 
-        if (exportedCamera?.isCamera) {
+        if (!hasExportedCamera && exportedCamera?.isCamera) {
           animationCamera = exportedCamera;
           cameraRef.current = exportedCamera;
           hasExportedCamera = true;
@@ -1424,20 +1738,28 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
             exportedCamera.aspect = mount.clientWidth / mount.clientHeight;
             exportedCamera.updateProjectionMatrix();
           }
-        } else if (!cameraDriver || !lookTarget) {
+        } else if (!hasExportedCamera && (!cameraDriver || !lookTarget)) {
           animationCamera = fallbackCamera;
           fitFallbackCamera(root);
         }
 
-        if (gltf.animations.length) {
-          animationDurationRef.current = Math.max(...gltf.animations.map((clip) => clip.duration));
-          tooltipHoldsRef.current = buildTooltipHolds(gltf.animations);
+        const playableAnimations = gltf.animations.filter((clip) => animationClipTargetsScene(clip, root));
+        const timelineAnimations = cameraDriverClip
+          ? [cameraDriverClip, ...playableAnimations]
+          : playableAnimations;
+
+        if (timelineAnimations.length) {
+          animationDurationRef.current = Math.max(...timelineAnimations.map((clip) => clip.duration));
+          tooltipHoldsRef.current = buildTooltipHolds(timelineAnimations);
           animationLastFrameRef.current = Math.max(
-            (findAnimationTrack(gltf.animations, 'CameraAction', 'Camera', 'position')?.times.length ?? 391) - 1,
+            (findAnimationTrack(timelineAnimations, 'CameraAction', 'Camera', 'position')?.times.length ?? 391) - 1,
             1,
           );
+        }
+
+        if (playableAnimations.length) {
           mixer = new THREE.AnimationMixer(root);
-          gltf.animations.forEach((clip) => {
+          playableAnimations.forEach((clip) => {
             const action = mixer?.clipAction(clip);
             action?.reset().play();
           });
@@ -1474,6 +1796,9 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
           scene.add(importedSceneFill);
           let shadowLightCount = 0;
           importedLights.forEach((light) => {
+            if (light instanceof THREE.PointLight) {
+              light.intensity = Math.min(light.intensity, 1800);
+            }
             if ((light instanceof THREE.DirectionalLight || light instanceof THREE.SpotLight) && shadowLightCount < 2) {
               light.castShadow = true;
               light.shadow.mapSize.set(
@@ -1487,18 +1812,19 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
           scene.add(fallbackLighting);
         }
 
-        if (!hasSurfaceTextures) {
-          studioMatcapTexture = createStudioMatcapTexture();
-        }
+        studioMatcapTexture = createStudioMatcapTexture();
 
         root.traverse((object) => {
           if (object instanceof THREE.Mesh) {
             object.castShadow = true;
             object.receiveShadow = true;
-            if (studioMatcapTexture) {
+            if (isMachineMesh(object) && studioMatcapTexture) {
               applyFallbackMatcap(object, studioMatcapTexture);
             } else {
-              prepareImportedMesh(object);
+              prepareImportedMesh(
+                object,
+                isMatteEnvironmentMesh(object, visualizationMode),
+              );
             }
           }
         });
@@ -1516,12 +1842,6 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
         scene.add(ledLight);
         ledLightRef.current = ledLight;
 
-        const steamEmitter = getObjectByBlenderName(root, 'Steam Emitter');
-        steamEmitterRef.current = steamEmitter ?? null;
-        if (steamEmitter) {
-          makeSteam(steamEmitter);
-        }
-
         const restoredProgress = scrollProgressRef.current;
         const restoredTimelineProgress = mode === 'hero'
           ? clamp(
@@ -1530,10 +1850,15 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
               1,
             )
           : restoredProgress;
-        const restoredFrame = mapTimelineProgressToFrame(restoredTimelineProgress, animationLastFrameRef.current);
+        const restoredFrame = mapTimelineProgressToFrame(
+          restoredTimelineProgress,
+          animationLastFrameRef.current,
+          visualizationMode === 3 ? 'responsive' : 'cinematic',
+        );
         const restoredAnimationTime = animationDurationRef.current * (restoredFrame / animationLastFrameRef.current);
         smoothedAnimationTimeRef.current = restoredAnimationTime;
         mixer?.setTime(restoredAnimationTime);
+        cameraMixer?.setTime(restoredAnimationTime);
         const restoredFeatureProgress = mode === 'hero'
           ? clamp((restoredProgress - ANIMATION_SCROLL_END) / (1 - ANIMATION_SCROLL_END), 0, 1)
           : 0;
@@ -1545,10 +1870,43 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
         window.requestAnimationFrame(() => {
           if (!disposed) mount.style.opacity = '1';
         });
-      },
-      undefined,
-      () => setLoadState('error'),
-    );
+    };
+
+    const handleModelError = () => {
+      if (!disposed) setLoadState('error');
+    };
+
+    const installCameraDriver = (data: CameraAnimationData) => {
+      cameraDriverData = data;
+      const driver = createCameraDriver(data, mount.clientWidth / mount.clientHeight);
+      animationCamera = driver.camera;
+      cameraRef.current = driver.camera;
+      cameraDriverClip = driver.clip;
+      hasExportedCamera = true;
+      scene.add(driver.camera);
+      cameraMixer = new THREE.AnimationMixer(driver.camera);
+      cameraMixer.clipAction(driver.clip).reset().play();
+      cameraMixer.setTime(0);
+    };
+
+    const loadPrimaryModel = async () => {
+      try {
+        const [gltf, cameraResponse] = await Promise.all([
+          loader.loadAsync(activeModelUrl),
+          fetch(CAMERA_ANIMATION_URL),
+        ]);
+        if (!cameraResponse.ok) throw new Error('Camera animation could not be loaded.');
+        const cameraData = await cameraResponse.json() as CameraAnimationData;
+        if (disposed) return;
+        installCameraDriver(cameraData);
+        handleModelLoaded(gltf);
+      } catch {
+        const fallbackUrl = activeModelUrl === FALLBACK_MODEL_URL ? MODEL_URL : FALLBACK_MODEL_URL;
+        loader.load(fallbackUrl, handleModelLoaded, undefined, handleModelError);
+      }
+    };
+
+    void loadPrimaryModel();
 
     const animate = () => {
       frame = window.requestAnimationFrame(animate);
@@ -1579,8 +1937,26 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
         12,
         delta,
       );
+      const sidebarIsCleared = smoothedIntroProgressRef.current >= 0.995;
+      if (sidebarIsCleared !== introSidebarClearedRef.current) {
+        introSidebarClearedRef.current = sidebarIsCleared;
+        setIntroSidebarCleared(sidebarIsCleared);
+      }
       if (introPanelRef.current) {
         introPanelRef.current.style.transform = `translate3d(${-102 * smoothedIntroProgressRef.current}%, 0, 0)`;
+      }
+      if (mobileHeroCopyRef.current) {
+        const copyExit = THREE.MathUtils.smoothstep(smoothedIntroProgressRef.current, 0.08, 0.88);
+        mobileHeroCopyRef.current.style.opacity = String(1 - copyExit);
+        mobileHeroCopyRef.current.style.transform = `translate3d(0, ${-12 * copyExit}px, 0)`;
+        mobileHeroCopyRef.current.style.visibility = copyExit > 0.995 ? 'hidden' : 'visible';
+      }
+      if (immersiveTitleRef.current) {
+        const titleExit = THREE.MathUtils.smoothstep(smoothedIntroProgressRef.current, 0.04, 0.88);
+        immersiveTitleRef.current.style.opacity = String(1 - titleExit);
+        immersiveTitleRef.current.style.transform = `translate3d(0, ${-18 * titleExit}px, 0) scale(${1 + titleExit * 0.018})`;
+        immersiveTitleRef.current.style.filter = `blur(${titleExit * 5}px)`;
+        immersiveTitleRef.current.style.visibility = titleExit > 0.995 ? 'hidden' : 'visible';
       }
       if (compassRef.current) {
         const exitProgress = THREE.MathUtils.smoothstep(
@@ -1588,14 +1964,20 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
           ANIMATION_SCROLL_END,
           ANIMATION_SCROLL_END + 0.025,
         );
-        compassRef.current.style.transform = `translate3d(${-112 * exitProgress}%, -50%, 0)`;
+        const compassIsDocked = sidebarLayoutModeRef.current === 3 && !sidebarIsCleared;
+        const mobileCompassTop = sidebarIsCleared ? '16%' : '28%';
+        compassRef.current.style.top = compassIsDocked ? '62%' : isPhoneLayoutRef.current ? mobileCompassTop : '50%';
+        compassRef.current.style.transform = compassIsDocked
+          ? `translate3d(${-112 * exitProgress}%, 0, 0)`
+          : `translate3d(${-112 * exitProgress}%, -50%, 0)`;
       }
       if (mountRef.current) {
         const remainingPanelWidth = (introPanelRef.current?.offsetWidth ?? 0) * (1 - smoothedIntroProgressRef.current);
         const visibleHeaderHeight = Number.parseFloat(
           document.documentElement.style.getPropertyValue('--site-header-height'),
         ) || 0;
-        const stageTransform = `translate3d(${remainingPanelWidth / 2}px, ${visibleHeaderHeight}px, 0)`;
+        const stageTopOffset = sidebarLayoutModeRef.current === 5 ? 0 : visibleHeaderHeight;
+        const stageTransform = `translate3d(${remainingPanelWidth / 2}px, ${stageTopOffset}px, 0)`;
         mountRef.current.style.transform = stageTransform;
         if (loaderAreaRef.current) loaderAreaRef.current.style.transform = stageTransform;
       }
@@ -1610,7 +1992,11 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
         : mode === 'overlay'
           ? rawScrollProgress
           : 0;
-      const targetFrame = mapTimelineProgressToFrame(timelineProgress, animationLastFrameRef.current);
+      const targetFrame = mapTimelineProgressToFrame(
+        timelineProgress,
+        animationLastFrameRef.current,
+        visualizationMode === 3 ? 'responsive' : 'cinematic',
+      );
 
       if (mode === 'hero') {
         if (now - lastCompassMeasureRef.current > 500 || compassStopsRef.current.length === 0) {
@@ -1623,12 +2009,15 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
       smoothedAnimationTimeRef.current = THREE.MathUtils.damp(
         smoothedAnimationTimeRef.current,
         targetAnimationTime,
-        9,
+        visualizationMode === 3 ? 14 : 9,
         delta,
       );
       const animationTime = smoothedAnimationTimeRef.current;
       if (mixer && animationDurationRef.current > 0) {
         mixer.setTime(animationTime);
+      }
+      if (cameraMixer && animationDurationRef.current > 0) {
+        cameraMixer.setTime(animationTime);
       }
       cameraRef.current = animationCamera;
       updateCameraFromBlenderAnimation();
@@ -1636,6 +2025,7 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
       let renderCamera = animationCamera;
       if (
         mode === 'hero' &&
+        (visualizationMode === 1 || visualizationMode === 5) &&
         (featureProgress > 0 || featureCameraBlend > 0.001) &&
         animationCamera instanceof THREE.PerspectiveCamera
       ) {
@@ -1689,15 +2079,7 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
       if (activeTooltipKey !== activeTooltipKeyRef.current) {
         activeTooltipKeyRef.current = activeTooltipKey;
         activeTooltipAnchorsRef.current = new Set(activeHold?.anchors ?? []);
-        updateProjectedUi();
       }
-      const shouldAutoSteam = Boolean(activeHold?.autoSteam);
-      if (shouldAutoSteam !== steamCueActiveRef.current) {
-        steamCueActiveRef.current = shouldAutoSteam;
-        steamOnRef.current = shouldAutoSteam;
-        setSteamOn(shouldAutoSteam);
-      }
-      updateSteam(delta);
       const ledStageProgress = Math.min(timelineProgress, 0.7);
       const ledProfileProgress = featureProgress > 0
         ? 0.35 + featureProgress * 0.65
@@ -1719,7 +2101,42 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
         }
       }
 
-      if (performance.now() - lastOverlayUpdate > 90) {
+      if (renderCamera instanceof THREE.PerspectiveCamera) {
+        renderCamera.updateProjectionMatrix();
+        const immersiveHeaderOffset = Number.parseFloat(
+          document.documentElement.style.getPropertyValue('--site-header-height'),
+        ) || 0;
+        const immersiveCameraOffset = mode === 'hero' && sidebarLayoutModeRef.current === 5
+          ? (immersiveHeaderOffset + clamp(mount.clientHeight * 0.07, 50, 86)) * (1 - smoothedIntroProgressRef.current)
+          : 0;
+        if (immersiveCameraOffset > 0.01) {
+          renderCamera.projectionMatrix.elements[9] += (immersiveCameraOffset * 2) / Math.max(mount.clientHeight, 1);
+          renderCamera.projectionMatrixInverse.copy(renderCamera.projectionMatrix).invert();
+        }
+
+        let targetFocusShiftX = 0;
+        let targetFocusShiftY = 0;
+        const focusAnchorName = activeHold?.anchors[0];
+        const focusAnchor = focusAnchorName
+          ? getObjectByBlenderName(sceneRootRef.current ?? scene, focusAnchorName)
+          : null;
+        if (mode === 'hero' && isPhoneLayoutRef.current && focusAnchor && featureProgress < 0.001) {
+          scene.updateMatrixWorld(true);
+          renderCamera.updateMatrixWorld(true);
+          const projectedFocus = objectWorldPosition(focusAnchor).project(renderCamera);
+          targetFocusShiftX = clamp(projectedFocus.x, -0.82, 0.82);
+          targetFocusShiftY = clamp(projectedFocus.y - 0.08, -0.72, 0.72);
+        }
+        mobileFocusShiftX = THREE.MathUtils.damp(mobileFocusShiftX, targetFocusShiftX, 8.5, delta);
+        mobileFocusShiftY = THREE.MathUtils.damp(mobileFocusShiftY, targetFocusShiftY, 8.5, delta);
+        if (Math.abs(mobileFocusShiftX) > 0.0001 || Math.abs(mobileFocusShiftY) > 0.0001) {
+          renderCamera.projectionMatrix.elements[8] += mobileFocusShiftX;
+          renderCamera.projectionMatrix.elements[9] += mobileFocusShiftY;
+          renderCamera.projectionMatrixInverse.copy(renderCamera.projectionMatrix).invert();
+        }
+      }
+
+      if (performance.now() - lastOverlayUpdate > 70) {
         lastOverlayUpdate = performance.now();
         updateProjectedUi();
       }
@@ -1734,6 +2151,8 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
     return () => {
       disposed = true;
       window.cancelAnimationFrame(frame);
+      mixer?.stopAllAction();
+      cameraMixer?.stopAllAction();
       if (chapterScrollFrameRef.current !== null) {
         window.cancelAnimationFrame(chapterScrollFrameRef.current);
       }
@@ -1756,15 +2175,132 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
         }
       });
     };
-  }, []);
+  }, [visualizationMode]);
+
+  useEffect(() => {
+    if (visualizationMode !== 2) return;
+    const video = videoRef.current;
+    const stage = videoStageRef.current;
+    if (!video || !stage) return;
+
+    let frame = 0;
+    let lastTick = performance.now();
+    let lastSeekAt = 0;
+    let featureIntervalActive = mode === 'hero'
+      && scrollProgressRef.current >= ANIMATION_SCROLL_END;
+    const initialFrame = mode === 'hero'
+      ? mapHeroProgressToVideoFrame(scrollProgressRef.current)
+      : mapTimelineProgressToFrame(scrollProgressRef.current, ANNOTATED_VIDEO_FEATURE_START_FRAME);
+    smoothedVideoFrameRef.current = initialFrame;
+    lastVideoFrameRef.current = -1;
+    video.pause();
+
+    const animateVideo = (now: number) => {
+      frame = window.requestAnimationFrame(animateVideo);
+      const delta = Math.min((now - lastTick) / 1000, 0.05);
+      lastTick = now;
+      const rawScrollProgress = scrollProgressRef.current;
+      const introTarget = mode === 'hero'
+        ? clamp(rawScrollProgress / INTRO_SCROLL_FRACTION, 0, 1)
+        : 1;
+      smoothedIntroProgressRef.current = THREE.MathUtils.damp(
+        smoothedIntroProgressRef.current,
+        introTarget,
+        12,
+        delta,
+      );
+
+      const sidebarIsCleared = smoothedIntroProgressRef.current >= 0.995;
+      if (sidebarIsCleared !== introSidebarClearedRef.current) {
+        introSidebarClearedRef.current = sidebarIsCleared;
+        setIntroSidebarCleared(sidebarIsCleared);
+      }
+
+      if (introPanelRef.current) {
+        introPanelRef.current.style.transform = `translate3d(${-102 * smoothedIntroProgressRef.current}%, 0, 0)`;
+      }
+      if (mobileHeroCopyRef.current) {
+        const copyExit = THREE.MathUtils.smoothstep(smoothedIntroProgressRef.current, 0.08, 0.88);
+        mobileHeroCopyRef.current.style.opacity = String(1 - copyExit);
+        mobileHeroCopyRef.current.style.transform = `translate3d(0, ${-12 * copyExit}px, 0)`;
+        mobileHeroCopyRef.current.style.visibility = copyExit > 0.995 ? 'hidden' : 'visible';
+      }
+      if (compassRef.current) {
+        const exitProgress = THREE.MathUtils.smoothstep(
+          rawScrollProgress,
+          ANIMATION_SCROLL_END,
+          ANIMATION_SCROLL_END + 0.025,
+        );
+        const compassIsDocked = sidebarLayoutModeRef.current === 3 && !sidebarIsCleared;
+        const mobileCompassTop = sidebarIsCleared ? '16%' : '28%';
+        compassRef.current.style.top = compassIsDocked ? '62%' : isPhoneLayoutRef.current ? mobileCompassTop : '50%';
+        compassRef.current.style.transform = compassIsDocked
+          ? `translate3d(${-112 * exitProgress}%, 0, 0)`
+          : `translate3d(${-112 * exitProgress}%, -50%, 0)`;
+      }
+
+      const remainingPanelWidth = (introPanelRef.current?.offsetWidth ?? 0)
+        * (1 - smoothedIntroProgressRef.current);
+      const visibleHeaderHeight = Number.parseFloat(
+        document.documentElement.style.getPropertyValue('--site-header-height'),
+      ) || 0;
+      const stageTransform = `translate3d(${remainingPanelWidth / 2}px, ${visibleHeaderHeight}px, 0)`;
+      stage.style.transform = stageTransform;
+      if (loaderAreaRef.current) loaderAreaRef.current.style.transform = stageTransform;
+
+      const targetFrame = mode === 'hero'
+        ? mapHeroProgressToVideoFrame(rawScrollProgress)
+        : mapTimelineProgressToFrame(rawScrollProgress, ANNOTATED_VIDEO_FEATURE_START_FRAME);
+      const nextFeatureIntervalActive = mode === 'hero'
+        && rawScrollProgress >= ANIMATION_SCROLL_END;
+      const crossedFeatureBoundary = nextFeatureIntervalActive !== featureIntervalActive;
+      if (nextFeatureIntervalActive || crossedFeatureBoundary) {
+        smoothedVideoFrameRef.current = targetFrame;
+      } else {
+        smoothedVideoFrameRef.current = THREE.MathUtils.damp(
+          smoothedVideoFrameRef.current,
+          targetFrame,
+          6.5,
+          delta,
+        );
+      }
+      featureIntervalActive = nextFeatureIntervalActive;
+
+      if (
+        video.readyState >= HTMLMediaElement.HAVE_METADATA
+        && video.duration > 0
+        && (!video.seeking || crossedFeatureBoundary || rawScrollProgress >= 0.999)
+        && now - lastSeekAt >= 40
+      ) {
+        const nextFrame = Math.round(smoothedVideoFrameRef.current);
+        if (nextFrame !== lastVideoFrameRef.current) {
+          lastVideoFrameRef.current = nextFrame;
+          lastSeekAt = now;
+          video.currentTime = Math.min(
+            (nextFrame / ANNOTATED_VIDEO_TOTAL_FRAMES) * video.duration,
+            Math.max(video.duration - 0.001, 0),
+          );
+        }
+      }
+    };
+
+    frame = window.requestAnimationFrame(animateVideo);
+    return () => window.cancelAnimationFrame(frame);
+  }, [mode, visualizationMode]);
 
   const activeCompassIndex = Math.max(
     compassDestinations.findIndex((destination) => destination.id === activeChapterId),
     0,
   );
-  const compassCapacity = Math.min(compassDestinations.length, compassLayout.radius * 2 + 1);
+  const sidebarCompassDocked = !isPhoneLayout && sidebarLayoutMode === 3 && !introSidebarCleared;
+  const visibleCompassRadius = isPhoneLayout && introSidebarCleared
+    ? Math.min(compassLayout.radius, 1)
+    : sidebarCompassDocked
+    ? Math.min(compassLayout.radius, 2)
+    : compassLayout.radius;
+  const compassCapacity = Math.min(compassDestinations.length, visibleCompassRadius * 2 + 1);
   const compassWindowStart = clamp(
-    activeCompassIndex - compassLayout.radius,
+    activeCompassIndex - visibleCompassRadius,
     0,
     Math.max(compassDestinations.length - compassCapacity, 0),
   );
@@ -1782,6 +2318,8 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
     { length: compassDestinations.length - 1 },
     (_, index) => index + 0.5,
   ).filter((tickPosition) => tickPosition >= compassWindowStart && tickPosition <= compassWindowEnd);
+  const sidebarGalleryImages = productGallery.slice(0, sidebarGalleryVisibleCount);
+  const sidebarGalleryHasMore = sidebarGalleryVisibleCount < productGallery.length;
 
   return (
     <div
@@ -1796,28 +2334,192 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
     >
       <div className={mode === 'overlay' ? 'relative h-[560vh]' : 'contents'}>
         <div className="sticky top-0 h-screen overflow-hidden">
-      <div ref={mountRef} className="absolute inset-0 will-change-transform" />
-      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(10,9,8,0.08),rgba(10,9,8,0.34))]" />
+      {visualizationMode !== 2 ? (
+        <div ref={mountRef} className="absolute inset-0 will-change-transform" />
+      ) : (
+        <div ref={videoStageRef} className="absolute inset-0 bg-black will-change-transform">
+          <video
+            ref={videoRef}
+            src={ANNOTATED_VIDEO_URL}
+            className="h-full w-full object-cover"
+            muted
+            playsInline
+            preload="auto"
+            onLoadedData={(event) => {
+              event.currentTarget.pause();
+              setLoadState('ready');
+            }}
+            onError={() => setLoadState('error')}
+            aria-label="Annotated DE1PRO machine tour"
+          />
+        </div>
+      )}
+      {visualizationMode !== 2 && visualizationMode !== 5 && (
+        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(10,9,8,0.08),rgba(10,9,8,0.34))]" />
+      )}
 
-      {mode === 'hero' ? (
+      {mode === 'hero' && sidebarLayoutMode !== 5 ? (
         <div
           ref={introPanelRef}
-          className="absolute inset-y-0 left-0 z-30 w-[58%] border-r border-[#d8d3c8] bg-[#f4f2ed] text-[#1c1a18] shadow-[18px_0_45px_rgba(0,0,0,0.14)] will-change-transform sm:w-[25%] sm:shadow-[24px_0_60px_rgba(0,0,0,0.2)]"
+          className="absolute inset-y-0 left-0 z-30 hidden w-[25%] border-r border-[#d8d3c8] bg-[#f4f2ed] text-[#1c1a18] shadow-[24px_0_60px_rgba(0,0,0,0.2)] will-change-transform sm:block"
         >
           <div className="h-full px-5 pb-6 pt-24 sm:px-8 sm:pb-8 sm:pt-28 lg:px-10">
             <header>
-              <p className="text-[10px] uppercase tracking-[0.22em] text-[#595550] sm:text-xs sm:tracking-[0.28em]">Decent Espresso</p>
-              <h1 className="mt-2 text-3xl font-semibold text-[#171514] sm:text-4xl lg:text-5xl">DE1PRO</h1>
+              <p className="sr-only">Decent Espresso</p>
+              <h1 className="hero-machine-title mt-8 text-[46px] leading-none text-[#171514] sm:text-[58px] lg:text-[70px]">DE1PRO</h1>
               <p className="mt-3 max-w-sm text-xs leading-5 text-[#5f5a54] sm:text-sm sm:leading-6 lg:text-base">
                 Precision espresso, shaped by pressure, temperature, and flow.
               </p>
             </header>
+
+            {sidebarLayoutMode !== 1 && (
+              <section
+                key={sidebarLayoutMode}
+                className={`hero-sidebar-gallery absolute left-5 right-5 z-[45] sm:left-8 sm:right-8 lg:left-10 lg:right-10 ${
+                  sidebarLayoutMode === 2
+                    ? 'bottom-[9%] top-[clamp(250px,28vh,340px)]'
+                    : 'bottom-[40%] top-[clamp(250px,28vh,340px)]'
+                }`}
+                aria-label="DE1PRO gallery preview"
+              >
+                <div className="hero-sidebar-gallery-viewport relative h-full overflow-hidden">
+                  <div
+                    ref={sidebarGalleryScrollRef}
+                    className={`hero-sidebar-gallery-scroll h-full pr-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+                      sidebarGalleryHasMore ? 'overflow-hidden' : 'overflow-y-auto'
+                    }`}
+                    onScroll={(event) => {
+                      const element = event.currentTarget;
+                      setSidebarGalleryAtEnd(element.scrollTop + element.clientHeight >= element.scrollHeight - 2);
+                    }}
+                  >
+                    <div className="hero-sidebar-gallery-grid">
+                  {sidebarGalleryImages.map((image, index) => (
+                    <figure
+                      key={image.src}
+                      className="overflow-hidden rounded-md bg-black/[0.04] shadow-[0_5px_16px_rgba(25,22,18,0.07)]"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSidebarGalleryLightboxClosing(false);
+                          setSelectedSidebarGalleryImage(image);
+                        }}
+                        className="block w-full cursor-zoom-in overflow-hidden rounded-[inherit] text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+                        aria-label={`Open ${image.alt}`}
+                      >
+                        <img
+                          src={image.src}
+                          alt={image.alt}
+                          className="block h-auto w-full"
+                          loading={index < 2 ? 'eager' : 'lazy'}
+                        />
+                      </button>
+                    </figure>
+                  ))}
+                    </div>
+                  </div>
+                  <div
+                    className={`hero-sidebar-gallery-mist pointer-events-none absolute inset-x-0 bottom-0 min-h-16 transition-opacity duration-300 ${
+                      sidebarLayoutMode === 2 ? 'h-[42%]' : 'h-[30%]'
+                    } ${
+                      !sidebarGalleryHasMore && sidebarGalleryAtEnd ? 'opacity-0' : 'opacity-100'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!sidebarGalleryHasMore) return;
+                      setSidebarGalleryVisibleCount(productGallery.length);
+                      setSidebarGalleryAtEnd(false);
+                    }}
+                    disabled={!sidebarGalleryHasMore}
+                    className="absolute bottom-2 left-1/2 z-10 h-7 -translate-x-1/2 whitespace-nowrap rounded-full border border-black/12 bg-white/92 px-4 text-[10px] font-semibold text-black/58 shadow-sm backdrop-blur-md transition-colors hover:border-black/25 hover:text-black disabled:cursor-default disabled:text-black/36"
+                  >
+                    {sidebarGalleryHasMore ? 'Load more' : 'All images'}
+                  </button>
+                </div>
+              </section>
+            )}
+
+            <div
+              className="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-px rounded-full border border-black/10 bg-white/78 p-0.5 text-[9px] font-semibold text-black/45 shadow-sm backdrop-blur-md"
+            >
+              <input
+                type="range"
+                min="0"
+                max="3"
+                step="1"
+                value={([1, 2, 3, 5] as SidebarLayoutMode[]).indexOf(sidebarLayoutMode)}
+                onChange={(event) => selectSidebarLayoutMode(([1, 2, 3, 5] as SidebarLayoutMode[])[Number(event.currentTarget.value)])}
+                className="absolute inset-x-0 -inset-y-3 z-10 h-11 w-full cursor-pointer opacity-0"
+                aria-label="Hero sidebar layout"
+                aria-valuetext={`Layout ${sidebarLayoutMode}`}
+              />
+              {([1, 2, 3, 5] as SidebarLayoutMode[]).map((layoutMode) => (
+                <span
+                  key={layoutMode}
+                  className={`grid h-5 w-5 place-items-center rounded-full transition-colors duration-200 ${
+                    sidebarLayoutMode === layoutMode
+                      ? 'bg-black text-white'
+                      : ''
+                  }`}
+                  aria-hidden="true"
+                >
+                  {layoutMode}
+                </span>
+              ))}
+            </div>
           </div>
         </div>
-      ) : (
+      ) : mode === 'overlay' ? (
         <div className="pointer-events-none absolute left-6 top-6 z-20 max-w-md">
           <p className="text-xs uppercase tracking-[0.42em] text-white/[0.46]">Decent Espresso</p>
-          <h1 className="mt-3 text-4xl font-semibold text-white sm:text-6xl">DE1PRO</h1>
+          <h1 className="hero-machine-title mt-3 text-4xl text-white sm:text-6xl">DE1PRO</h1>
+        </div>
+      ) : null}
+
+      {mode === 'hero' && sidebarLayoutMode !== 5 && (
+        <div
+          ref={mobileHeroCopyRef}
+          className="pointer-events-none absolute left-4 top-[calc(var(--site-header-height,0px)+1rem)] z-30 max-w-[17rem] text-white [mix-blend-mode:difference] sm:hidden"
+        >
+          <p className="text-[9px] font-semibold uppercase tracking-[0.24em]">Decent Espresso</p>
+          <h1 className="hero-machine-title mt-1.5 text-[2.3rem] leading-none">DE1PRO</h1>
+          <p className="mt-2 max-w-[15rem] text-[11px] leading-[1.45] text-white/78">
+            Precision espresso, shaped by pressure, temperature, and flow.
+          </p>
+        </div>
+      )}
+
+      {mode === 'hero' && sidebarLayoutMode === 5 && (
+        <div
+          ref={immersiveTitleRef}
+          className="pointer-events-none absolute inset-x-0 top-[clamp(66px,5.5vh,88px)] z-[15] h-[clamp(145px,18vh,220px)] origin-top [mix-blend-mode:difference] will-change-[transform,opacity,filter]"
+          aria-label="DE1 Pro"
+        >
+          <svg
+            viewBox="0 0 1200 220"
+            className="h-full w-full overflow-visible"
+            role="img"
+            aria-hidden="true"
+          >
+            <defs>
+              <path id="de1-title-arc" d="M 220 108 Q 600 42 980 108" />
+            </defs>
+            <text
+              fill="white"
+              fontFamily="TXT Groovy Smooth, Bahnschrift, Helvetica Neue, Arial, sans-serif"
+              fontSize="86"
+              fontWeight="400"
+              letterSpacing="1"
+            >
+              <textPath href="#de1-title-arc" startOffset="50%" textAnchor="middle">
+                de1pro
+              </textPath>
+            </text>
+          </svg>
         </div>
       )}
 
@@ -1837,8 +2539,12 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
           </div>
 
           <div
+            ref={featureColumnsTrackRef}
+            className="absolute inset-x-0 top-0 flex items-start justify-between px-[3vw] will-change-transform sm:px-[5vw] lg:px-[7vw]"
+          >
+          <div
             ref={featureLeftColumnRef}
-            className="absolute left-[3vw] top-0 w-[31vw] max-w-[390px] will-change-transform sm:left-[5vw] sm:w-[27vw] lg:left-[7vw] lg:w-[24vw]"
+            className="w-[31vw] max-w-[390px] sm:w-[27vw] lg:w-[24vw]"
           >
             {featureShowcaseColumns[0].map((feature, index) => (
               <article
@@ -1859,7 +2565,7 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
 
           <div
             ref={featureRightColumnRef}
-            className="absolute right-[3vw] top-0 w-[31vw] max-w-[390px] will-change-transform sm:right-[5vw] sm:w-[27vw] lg:right-[7vw] lg:w-[24vw]"
+            className="w-[31vw] max-w-[390px] sm:w-[27vw] lg:w-[24vw]"
           >
             {featureShowcaseColumns[1].map((feature, index) => (
               <article
@@ -1877,17 +2583,28 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
               </article>
             ))}
           </div>
+          </div>
         </section>
       )}
 
-      {mode === 'hero' && (
+      {mode === 'hero' && sidebarLayoutMode !== 2 && (
         <div
           ref={compassRef}
           onWheel={handleCompassWheel}
-          className={`absolute left-0 top-1/2 z-40 w-[58vw] overscroll-contain pr-2 text-white transition-opacity duration-300 will-change-transform [mix-blend-mode:difference] sm:w-[min(76vw,280px)] sm:pr-4 xl:w-[320px] 2xl:w-[360px] ${
-            tooltips.some((tooltip) => tooltip.visible) ? 'pointer-events-none opacity-0 sm:pointer-events-auto sm:opacity-100' : ''
+          className={`pointer-events-none absolute left-0 z-40 w-[58vw] overscroll-contain pr-2 transition-[top,transform,opacity] duration-500 will-change-transform sm:w-[min(76vw,280px)] sm:pr-4 xl:w-[320px] 2xl:w-[360px] ${
+            !isPhoneLayout && !introSidebarCleared && sidebarLayoutMode !== 5
+              ? 'text-[#24211e] [mix-blend-mode:normal]'
+              : 'text-white [mix-blend-mode:difference]'
+          } ${
+            sidebarCompassDocked
+              ? 'bottom-[50px] top-[62%] overflow-hidden'
+              : isPhoneLayout
+                ? introSidebarCleared ? 'top-[16%]' : 'top-[28%]'
+                : 'top-1/2'
+          } ${
+            tooltips.some((tooltip) => tooltip.visible) ? 'pointer-events-none opacity-100 sm:pointer-events-auto' : ''
           }`}
-          style={{ height: compassLayout.height }}
+          style={sidebarCompassDocked ? undefined : { height: compassLayout.height }}
           aria-label="Site navigation compass"
         >
           <nav className="relative h-full" aria-label="Machine tour and feature destinations">
@@ -1896,11 +2613,15 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
               return (
                 <span
                   key={tickPosition}
-                  className="pointer-events-none absolute left-0 top-1/2 block h-px bg-current will-change-transform"
+                  className={`pointer-events-none absolute left-0 block h-px bg-current will-change-transform ${
+                    sidebarCompassDocked ? 'top-0' : 'top-1/2'
+                  }`}
                   style={{
                     width: distance > 1 ? 20 : 31,
                     opacity: distance > 1.5 ? 0.14 : distance > 0.7 ? 0.2 : 0.27,
-                    transform: `translateY(calc(-50% + ${(tickPosition - compassPosition) * compassLayout.step}px))`,
+                    transform: sidebarCompassDocked
+                      ? `translateY(${4 + (tickPosition - compassPosition) * compassLayout.step}px)`
+                      : `translateY(calc(-50% + ${(tickPosition - compassPosition) * compassLayout.step}px))`,
                   }}
                   aria-hidden="true"
                 />
@@ -1908,7 +2629,7 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
             })}
 
             {visibleCompassLines.map(({ destination, destinationIndex }) => {
-              const progressDistance = Math.min(Math.abs(destinationIndex - compassPosition), compassLayout.radius + 0.7);
+              const progressDistance = Math.min(Math.abs(destinationIndex - compassPosition), visibleCompassRadius + 0.7);
               const fillWidth = progressDistance <= 1
                 ? 64 - progressDistance * 20
                 : Math.max(18, 44 - (progressDistance - 1) * 19);
@@ -1918,11 +2639,15 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
               return (
                 <span
                   key={`${destination.id}-line`}
-                  className="pointer-events-none absolute left-0 top-1/2 block h-px bg-current will-change-[transform,width,opacity]"
+                  className={`pointer-events-none absolute left-0 block h-px bg-current will-change-[transform,width,opacity] ${
+                    sidebarCompassDocked ? 'top-0' : 'top-1/2'
+                  }`}
                   style={{
                     width: fillWidth,
                     opacity: lineOpacity,
-                    transform: `translateY(calc(-50% + ${(destinationIndex - compassPosition) * compassLayout.step}px))`,
+                    transform: sidebarCompassDocked
+                      ? `translateY(${4 + (destinationIndex - compassPosition) * compassLayout.step}px)`
+                      : `translateY(calc(-50% + ${(destinationIndex - compassPosition) * compassLayout.step}px))`,
                   }}
                   aria-hidden="true"
                 />
@@ -1930,11 +2655,11 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
             })}
 
             {compassWindow.map(({ destination, destinationIndex, offset }) => {
-              const progressDistance = Math.min(Math.abs(destinationIndex - compassPosition), compassLayout.radius);
+              const progressDistance = Math.min(Math.abs(destinationIndex - compassPosition), visibleCompassRadius);
               const itemOpacity = THREE.MathUtils.lerp(
                 1,
-                0.46,
-                clamp(progressDistance / Math.max(compassLayout.radius, 1), 0, 1),
+                0.72,
+                clamp(progressDistance / Math.max(visibleCompassRadius, 1), 0, 1),
               );
               const isActive = offset === 0;
               return (
@@ -1943,10 +2668,14 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
                   type="button"
                   onClick={() => handleCompassDestination(destination)}
                   aria-current={isActive ? 'location' : undefined}
-                  className="group absolute left-0 top-1/2 flex h-8 w-full items-center pl-[66px] text-left transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.22,1.45,0.36,1)] focus:outline-none sm:pl-[76px] 2xl:pl-[84px]"
+                  className={`group pointer-events-auto absolute left-0 flex h-8 w-full items-center pl-[66px] text-left transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.22,1.45,0.36,1)] focus:outline-none sm:pl-[76px] 2xl:pl-[84px] ${
+                    sidebarCompassDocked ? 'top-0' : 'top-1/2'
+                  }`}
                   style={{
                     opacity: itemOpacity,
-                    transform: `translateY(calc(-50% + ${offset * compassLayout.step}px))`,
+                    transform: sidebarCompassDocked
+                      ? `translateY(${4 + offset * compassLayout.step}px)`
+                      : `translateY(calc(-50% + ${offset * compassLayout.step}px))`,
                   }}
                 >
                   <span
@@ -1964,6 +2693,19 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
         </div>
       )}
 
+      {mode === 'hero' && (
+        <button
+          ref={animationScrollThumbRef}
+          type="button"
+          onPointerDown={handleAnimationThumbPointerDown}
+          onPointerMove={handleAnimationThumbPointerMove}
+          onPointerUp={handleAnimationThumbPointerUp}
+          onPointerCancel={handleAnimationThumbPointerUp}
+          className="absolute right-1 top-0 z-[55] h-14 w-[5px] touch-none rounded-full bg-white/90 opacity-0 shadow-[0_0_0_1px_rgba(0,0,0,0.12)] transition-[width,opacity] duration-200 hover:w-[7px] focus-visible:w-[7px] focus-visible:outline-none [mix-blend-mode:difference]"
+          aria-label="Scrub through the machine animation"
+        />
+      )}
+
       {mode === 'overlay' && onClose && (
         <button
           onClick={onClose}
@@ -1974,17 +2716,56 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
         </button>
       )}
 
+      {mode === 'hero' && (
+        <div
+          className={`absolute z-50 flex items-center gap-px rounded-full border border-white/25 bg-black/55 p-0.5 text-[9px] font-medium text-white/55 shadow-sm backdrop-blur-md ${
+            isPhoneLayout
+              ? introSidebarCleared
+                ? 'bottom-2 right-2'
+                : 'right-2 top-1/2 -translate-y-1/2 flex-col'
+              : 'bottom-2 left-1/2 -translate-x-1/2'
+          }`}
+        >
+          <input
+            type="range"
+            min="1"
+            max="5"
+            step="1"
+            value={visualizationMode}
+            onChange={(event) => selectVisualizationMode(Number(event.currentTarget.value) as ExplorerSourceMode)}
+            className={`absolute z-10 cursor-pointer opacity-0 ${
+              isPhoneLayout && !introSidebarCleared
+                ? 'inset-y-0 -inset-x-3 h-full w-11 [writing-mode:vertical-lr]'
+                : 'inset-x-0 -inset-y-3 h-11 w-full'
+            }`}
+            aria-label="Machine tour source"
+            aria-valuetext={`Version ${visualizationMode}`}
+          />
+          {([1, 2, 3, 4, 5] as ExplorerSourceMode[]).map((sourceMode) => (
+            <span
+              key={sourceMode}
+              className={`grid h-5 w-5 place-items-center rounded-full transition-colors duration-200 ${
+                visualizationMode === sourceMode ? 'bg-white text-black' : ''
+              }`}
+              aria-hidden="true"
+            >
+              {sourceMode}
+            </span>
+          ))}
+        </div>
+      )}
+
       {loadState !== 'error' && loaderPhase !== 'hidden' && (
         <div
           ref={loaderAreaRef}
-          className={`simple-loader ${mode === 'hero' ? 'model-loader-stage' : ''} pointer-events-none absolute inset-0 z-20 grid place-items-center bg-[#0f0e0d] will-change-transform ${
+          className={`simple-loader ${mode === 'hero' ? 'model-loader-stage' : ''} pointer-events-none absolute inset-0 z-20 grid place-items-center bg-white will-change-transform ${
             loaderPhase === 'exiting' ? 'is-exiting' : ''
           }`}
           role="status"
           aria-live="polite"
           aria-label="Loading interactive espresso machine"
         >
-          <p className="simple-loading-copy text-sm font-medium tracking-[0.04em] text-white/85">
+          <p className="simple-loading-copy text-sm font-medium tracking-[0.04em] text-black/65">
             Loading
             <span className="simple-loading-dots" aria-hidden="true">
               <span>.</span>
@@ -2001,15 +2782,17 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
           role="alert"
         >
           <div>
-            <p className="text-sm font-medium text-white/90">The 3D machine could not be loaded.</p>
-            <p className="mt-2 text-xs text-white/45">Check that {MODEL_URL} is available, then refresh the page.</p>
+            <p className="text-sm font-medium text-white/90">The machine tour could not be loaded.</p>
+            <p className="mt-2 text-xs text-white/45">
+              Check that {visualizationMode === 2 ? ANNOTATED_VIDEO_URL : getModelUrl(visualizationMode)} is available, then refresh the page.
+            </p>
           </div>
         </div>
       )}
 
       {showTooltips && (
         <>
-          <svg className="pointer-events-none absolute inset-0 z-20 h-full w-full" aria-hidden="true">
+          <svg className="pointer-events-none absolute inset-0 z-20 hidden h-full w-full sm:block" aria-hidden="true">
             {tooltips
               .filter((tooltip) => tooltip.visible)
               .map((tooltip) => {
@@ -2037,7 +2820,7 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
               })}
           </svg>
 
-          <div className="pointer-events-none absolute inset-0 z-30">
+          <div className="pointer-events-none absolute inset-0 z-30 hidden sm:block">
             {tooltips
               .filter((tooltip) => tooltip.visible)
               .map((tooltip) => (
@@ -2057,7 +2840,77 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
                 </div>
               ))}
           </div>
+
+          <div className="pointer-events-none absolute inset-0 z-30 sm:hidden">
+            {tooltips
+              .filter((tooltip) => tooltip.visible)
+              .map((tooltip) => (
+                <div
+                  key={`${tooltip.anchorName}-mobile-marker`}
+                  className="mobile-tooltip-marker absolute grid h-7 w-7 -translate-x-1/2 -translate-y-1/2 rotate-45 place-items-center border border-white bg-black/80 text-white shadow-[0_4px_18px_rgba(0,0,0,0.38)] backdrop-blur-md"
+                  style={{
+                    left: `clamp(18px, ${tooltip.anchorX}px, calc(100% - 18px))`,
+                    top: `clamp(86px, ${tooltip.anchorY}px, calc(100% - 190px))`,
+                  }}
+                  aria-hidden="true"
+                >
+                  <span className="-rotate-45 text-[12px] font-bold leading-none">!</span>
+                </div>
+              ))}
+
+            {tooltips
+              .filter((tooltip) => tooltip.visible)
+              .map((tooltip) => (
+                <article
+                  key={`${tooltip.anchorName}-mobile-panel`}
+                  className="tooltip-panel pointer-events-auto absolute bottom-[calc(2.75rem+env(safe-area-inset-bottom))] left-3 right-3 rounded-md border border-white/90 bg-[#12110f]/92 px-4 pb-4 pt-6 text-white shadow-[0_18px_55px_rgba(0,0,0,0.46)] backdrop-blur-xl"
+                  aria-live="polite"
+                >
+                  <h3 className="absolute left-3 top-0 -translate-y-1/2 border border-white bg-black px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-white">
+                    {tooltip.title}
+                  </h3>
+                  <p className="text-[12px] leading-5 text-white/78">{tooltip.copy}</p>
+                </article>
+              ))}
+          </div>
         </>
+      )}
+
+      {selectedSidebarGalleryImage && (
+        <div
+          className={`product-gallery-lightbox fixed inset-0 z-[120] grid place-items-center bg-black/82 p-4 backdrop-blur-xl sm:p-8 ${
+            sidebarGalleryLightboxClosing ? 'is-closing' : ''
+          }`}
+          role="dialog"
+          aria-modal="true"
+          aria-label={selectedSidebarGalleryImage.alt}
+          onClick={closeSidebarGalleryLightbox}
+        >
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              closeSidebarGalleryLightbox();
+            }}
+            className="absolute right-4 top-4 z-10 grid h-11 w-11 place-items-center rounded-full border border-white/20 bg-black/35 text-white backdrop-blur-md transition-colors hover:bg-white hover:text-black sm:right-6 sm:top-6"
+            aria-label="Close image viewer"
+          >
+            <X className="h-5 w-5" aria-hidden="true" />
+          </button>
+          <figure
+            className="product-gallery-lightbox__figure flex max-h-full max-w-[min(1100px,94vw)] flex-col items-center"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <img
+              src={selectedSidebarGalleryImage.src}
+              alt={selectedSidebarGalleryImage.alt}
+              className="max-h-[82vh] max-w-full rounded-lg object-contain shadow-[0_30px_100px_rgba(0,0,0,0.5)]"
+            />
+            <figcaption className="mt-3 text-center text-xs text-white/70 sm:text-sm">
+              {selectedSidebarGalleryImage.alt}
+            </figcaption>
+          </figure>
+        </div>
       )}
 
       <style>{`
@@ -2075,6 +2928,10 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
           transform: translateY(10px);
           animation: tooltip-panel-in 460ms cubic-bezier(0.22, 1, 0.36, 1) 150ms forwards;
         }
+        .mobile-tooltip-marker {
+          opacity: 0;
+          animation: mobile-tooltip-marker-in 320ms cubic-bezier(0.22, 1, 0.36, 1) 90ms forwards;
+        }
         @keyframes tooltip-line-draw {
           to { stroke-dashoffset: 0; }
         }
@@ -2084,10 +2941,15 @@ export function MachineExplorer3D({ onClose, isClosing = false, mode = 'overlay'
         @keyframes tooltip-panel-in {
           to { opacity: 1; transform: translateY(0); }
         }
+        @keyframes mobile-tooltip-marker-in {
+          from { opacity: 0; filter: blur(5px); }
+          to { opacity: 1; filter: blur(0); }
+        }
         @media (prefers-reduced-motion: reduce) {
           .tooltip-connector,
           .tooltip-arrowhead,
-          .tooltip-panel {
+          .tooltip-panel,
+          .mobile-tooltip-marker {
             animation-duration: 1ms;
             animation-delay: 0ms;
           }
